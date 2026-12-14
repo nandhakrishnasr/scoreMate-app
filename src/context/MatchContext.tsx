@@ -118,7 +118,7 @@ function isSavedAppState(value: unknown): value is SavedAppState {
 export function useMatchState(): MatchState {
   const [matchId, setMatchId] = useState<string | null>(null)
   const [recoveredScreen, setRecoveredScreen] = useState<Screen | null>(null)
-  const [screen, setScreen] = useState<Screen>('login')
+  const [screen, setScreen] = useState<Screen>('setup')
   const [teamOne, setTeamOne] = useState('')
   const [teamTwo, setTeamTwo] = useState('')
   const [overs, setOvers] = useState('8')
@@ -191,7 +191,7 @@ export function useMatchState(): MatchState {
           if (active.screen) {
             setRecoveredScreen(active.screen)
           }
-          setScreen('login')
+          setScreen(active.screen && active.screen !== 'login' ? active.screen : active.score ? 'live' : 'setup')
           setTeamOne(active.teamOne); setTeamTwo(active.teamTwo); setOvers(active.overs); setTeamSize(active.teamSize); setLastManBatting(active.lastManBatting)
           if (active.matchRules) setMatchRules({ ...DEFAULT_MATCH_RULES, ...active.matchRules })
           setVenue(active.venue); setCompetition(active.competition); setTossCaller(active.tossCaller); setTossCall(active.tossCall); setTossWinner(active.tossWinner); setDecision(active.decision)
@@ -208,7 +208,7 @@ export function useMatchState(): MatchState {
                 if (parsed.screen) {
                   setRecoveredScreen(parsed.screen)
                 }
-                setScreen('login')
+                setScreen(parsed.screen && parsed.screen !== 'login' ? parsed.screen : parsed.score ? 'live' : 'setup')
                 setTeamOne(parsed.teamOne); setTeamTwo(parsed.teamTwo); setOvers(parsed.overs); setTeamSize(parsed.teamSize); setLastManBatting(parsed.lastManBatting)
                 setVenue(parsed.venue); setCompetition(parsed.competition); setTossCaller(parsed.tossCaller); setTossCall(parsed.tossCall); setTossWinner(parsed.tossWinner); setDecision(parsed.decision)
                 setHomePlayers(parsed.homePlayers); setVisitorPlayers(parsed.visitorPlayers); setOpeningStriker(parsed.openingStriker); setOpeningNonStriker(parsed.openingNonStriker); setOpeningBowler(parsed.openingBowler)
