@@ -4,7 +4,6 @@ import 'fake-indexeddb/auto'
 import { getParentScreen, computeBackAction, type BackState } from '../src/services/navigationService.ts'
 import { getInitials } from '../src/services/imageService.ts'
 import { settingsRepository } from '../src/services/repositories/settingsRepository.ts'
-import { checkAndRunAutomaticBackup } from '../src/services/autoBackupService.ts'
 import { formatFirebaseUser } from '../src/types/auth.ts'
 import type { Screen } from '../src/types/match.ts'
 
@@ -124,15 +123,6 @@ describe('User Profile & Settings Reorganization', () => {
       await settingsRepository.setAutoBackupEnabled(true)
       const enabled = await settingsRepository.isAutoBackupEnabled()
       assert.strictEqual(enabled, true)
-    })
-
-    it('skips automatic backup execution when autoBackupEnabled is false', async () => {
-      await settingsRepository.setAutoBackupEnabled(false)
-      const result = await checkAndRunAutomaticBackup()
-      assert.strictEqual(result.attempted, false)
-      assert.strictEqual(result.success, false)
-      // When disabled, either skipReason is 'disabled' or 'unauthenticated' depending on auth state
-      assert.ok(result.skipReason === 'disabled' || result.skipReason === 'unauthenticated')
     })
   })
 

@@ -20,6 +20,7 @@ import {
   emptyPlayer,
   processBatterStatusEvent,
   processDelivery,
+  swapActiveBatters,
   totalExtras,
 } from '../services/scoringEngine'
 
@@ -300,17 +301,8 @@ export function useScoring(options: UseScoringOptions) {
 
   function swapBatters() {
     if (!options.score?.nonStriker.name) return
-    options.setScore({
-      ...options.score,
-      striker: options.score.nonStriker,
-      nonStriker: options.score.striker,
-      partnership: options.score.partnership
-        ? {
-            ...options.score.partnership,
-            batters: [options.score.nonStriker.name, options.score.striker.name],
-          }
-        : options.score.partnership,
-    })
+    options.setHistory((items) => [...items.slice(-29), structuredClone(options.score!)])
+    options.setScore(swapActiveBatters(options.score))
   }
 
   function retireBatter(

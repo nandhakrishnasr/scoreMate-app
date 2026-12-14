@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useScoring } from './useScoring'
 import { ACTIVE_MATCH_KEY } from '../services/storageService'
-import { createLiveScoreImage } from '../services/canvasService'
+import { createLiveScoreImage } from '../services/posterService'
 import { emptyPlayer } from '../services/scoringEngine'
 import { matchRepository } from '../services/repositories/matchRepository.ts'
 import { generateUUID } from '../utils/uuid'

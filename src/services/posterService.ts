@@ -1,4 +1,4 @@
-import type { ScoreState, MatchResult } from '../types/match.ts'
+import type { CompletedMatch, ScoreState, MatchResult } from '../types/match.ts'
 import { deliverFile } from '../utils/fileDelivery.ts'
 
 export type PosterType = 'player_of_match' | 'match_summary' | 'milestone'
@@ -851,4 +851,152 @@ export async function deliverPoster(dataUrl: string, filename: string): Promise<
     mimeType: 'image/png',
     isBase64: true,
   })
+}
+
+/**
+ * Generates and delivers a Seam & Whites scorecard summary PNG for a completed match.
+ */
+export function exportMatchImage(match: CompletedMatch): void {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1200
+  canvas.height = 780
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  // Floodlight Navy canvas with Cream typography & Seam Red / Ochre accents
+  ctx.fillStyle = SW_NAVY
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+  ctx.strokeStyle = SW_NAVY_TRACK
+  ctx.lineWidth = 2
+  ctx.strokeRect(32, 32, canvas.width - 64, canvas.height - 64)
+
+  ctx.fillStyle = SW_CREAM
+  ctx.font = `700 44px ${FONT_DISPLAY}`
+  ctx.fillText(`${match.teamOne.toUpperCase()}  VS  ${match.teamTwo.toUpperCase()}`, 64, 102)
+
+  ctx.font = `700 28px ${FONT_DISPLAY}`
+  ctx.fillStyle = '#D9B26A'
+  ctx.fillText(
+    match.result.winner === 'Match Drawn' || match.result.winner === 'Match Tied'
+      ? match.result.winner.toUpperCase()
+      : `${match.result.winner.toUpperCase()} WON`,
+    64,
+    146,
+  )
+
+  drawHairline(ctx, 64, 170, canvas.width - 64, 170, SW_NAVY_TRACK, 1.5)
+
+  ctx.font = `700 26px ${FONT_SANS}`
+  ctx.fillStyle = SW_CREAM
+  ctx.fillText(
+    `${match.teamOne}: ${match.firstInningsScore?.runs ?? 0}/${match.firstInningsScore?.wickets ?? 0}`,
+    64,
+    218,
+  )
+  ctx.fillText(
+    `${match.teamTwo}: ${match.secondInningsScore?.runs ?? 0}/${match.secondInningsScore?.wickets ?? 0}`,
+    64,
+    258,
+  )
+
+  let y = 320
+  ctx.font = `500 22px ${FONT_SANS}`
+  for (const innings of [match.firstInningsScore, match.secondInningsScore]) {
+    if (!innings) continue
+    for (const player of innings.battingStats) {
+      if (y > canvas.height - 72) break
+      ctx.fillStyle = SW_CREAM
+      ctx.fillText(
+        `${player.name}  ${player.runs} (${player.balls})`,
+        64,
+        y,
+      )
+      ctx.fillStyle = SW_MUTED
+      ctx.fillText(player.out ? (player.dismissal ?? 'Out') : 'Not out', 460, y)
+      y += 34
+    }
+  }
+
+  const dataUrl = canvas.toDataURL('image/png')
+  const safeTeamOne = match.teamOne.replace(/[^a-z0-9-]+/gi, '-').replace(/^-+|-+$/g, '') || 'team1'
+  const safeTeamTwo = match.teamTwo.replace(/[^a-z0-9-]+/gi, '-').replace(/^-+|-+$/g, '') || 'team2'
+  void deliverPoster(dataUrl, `${safeTeamOne}-vs-${safeTeamTwo}-scorecard.png`)
+}
+
+/**
+ * Generates a Seam & Whites live-score share PNG for an in-progress innings.
+ */
+export function createLiveScoreImage(
+  score: ScoreState,
+  teamOne: string,
+  teamTwo: string,
+  inningsNumber: 1 | 2,
+): string | null {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1200
+  canvas.height = 630
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+
+  ctx.fillStyle = SW_NAVY
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+  ctx.strokeStyle = SW_NAVY_TRACK
+  ctx.lineWidth = 2
+  ctx.strokeRect(32, 32, canvas.width - 64, canvas.height - 64)
+
+  ctx.fillStyle = '#D9B26A'
+  ctx.font = `700 28px ${FONT_DISPLAY}`
+  ctx.fillText(`${teamOne.toUpperCase()}  VS  ${teamTwo.toUpperCase()}`, 64, 92)
+
+  ctx.fillStyle = '#E5384A'
+  ctx.font = `700 22px ${FONT_SANS}`
+  ctx.fillText(
+    `${inningsNumber === 1 ? '1st' : '2nd'} innings · Over ${Math.floor(score.balls / 6)}`,
+    64,
+    134,
+  )
+
+  ctx.fillStyle = SW_CREAM
+  ctx.font = `700 84px ${FONT_DISPLAY}`
+  ctx.fillText(`${score.runs}/${score.wickets}`, 64, 240)
+
+  ctx.font = `500 24px ${FONT_SANS}`
+  ctx.fillStyle = SW_MUTED
+  ctx.fillText(
+    `${Math.floor(score.balls / 6)}.${score.balls % 6} overs · Run rate ${score.balls ? (score.runs / (score.balls / 6)).toFixed(2) : '0.00'}`,
+    64,
+    288,
+  )
+
+  drawHairline(ctx, 64, 324, canvas.width - 64, 324, SW_NAVY_TRACK, 1.5)
+
+  ctx.fillStyle = SW_MUTED
+  ctx.font = `700 18px ${FONT_SANS}`
+  ctx.fillText('THIS OVER', 64, 368)
+
+  ctx.fillStyle = SW_CREAM
+  ctx.font = `700 28px ${FONT_DISPLAY}`
+  ctx.fillText(
+    score.currentOver.map((delivery) => delivery.label).join('   ') || '—',
+    64,
+    414,
+  )
+
+  ctx.fillStyle = SW_CREAM
+  ctx.font = `600 22px ${FONT_SANS}`
+  ctx.fillText(
+    `Striker: ${score.striker.name}   ${score.striker.runs} (${score.striker.balls})`,
+    64,
+    492,
+  )
+  ctx.fillStyle = SW_MUTED
+  ctx.fillText(
+    `Non-striker: ${score.nonStriker.name}   ${score.nonStriker.runs} (${score.nonStriker.balls})`,
+    64,
+    534,
+  )
+
+  return canvas.toDataURL('image/png')
 }

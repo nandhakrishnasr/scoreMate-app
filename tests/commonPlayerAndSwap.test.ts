@@ -1,12 +1,18 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import 'fake-indexeddb/auto'
+import { IDBFactory } from 'fake-indexeddb'
 import {
   validatePlayerName,
   validateSquadsReady,
   validateOpeningSelection,
 } from '../src/utils/validation.ts'
 import { aggregatePlayerStats } from '../src/services/statsService.ts'
-import type { CompletedMatch, SquadPlayer } from '../src/types/match.ts'
+import { emptyExtras, swapActiveBatters } from '../src/services/scoringEngine.ts'
+import { closeDatabase, setDatabaseFactory } from '../src/services/localDatabase.ts'
+import { matchRepository } from '../src/services/repositories/matchRepository.ts'
+import type { CompletedMatch, ScoreState, SquadPlayer } from '../src/types/match.ts'
+import type { PersistedMatchRecord } from '../src/types/database.ts'
 
 describe('Common Player (odd-number squads) & Self-Bowling Guards', () => {
   it('1. validatePlayerName blocks opposing-team duplicate by default, allows when allowCommon=true', () => {
@@ -107,5 +113,85 @@ describe('Common Player (odd-number squads) & Self-Bowling Guards', () => {
     assert.equal(bharath.matches, 1)
     assert.equal(bharath.runs, 27)
     assert.equal(bharath.innings, 2)
+  })
+
+  it('5. swapActiveBatters swaps striker/nonStriker cleanly and snapshot undo restores original strike', () => {
+    const initial: ScoreState = {
+      runs: 12,
+      wickets: 0,
+      balls: 6,
+      striker: { name: 'Nandhu', runs: 8, balls: 4, fours: 1, sixes: 0, out: false },
+      nonStriker: { name: 'Bharath', runs: 4, balls: 2, fours: 1, sixes: 0, out: false },
+      bowler: { name: 'Mani', balls: 6, runs: 12, wickets: 0 },
+      currentOver: [],
+      overHistory: [],
+      fallOfWickets: [],
+      battingStats: [],
+      bowlerStats: [],
+      extras: emptyExtras(),
+      partnership: { runs: 12, balls: 6, batters: ['Nandhu', 'Bharath'] },
+      partnershipHistory: [],
+      ballTracking: [],
+      dismissedBatters: [],
+      retiredHurtBatters: [],
+      freeHit: false,
+      wicketStreak: 0,
+    }
+    const snapshotBeforeSwap = structuredClone(initial)
+
+    const swapped = swapActiveBatters(initial)
+    assert.equal(swapped.striker.name, 'Bharath')
+    assert.equal(swapped.nonStriker.name, 'Nandhu')
+    assert.deepEqual(swapped.partnership?.batters, ['Bharath', 'Nandhu'])
+
+    // Original snapshot remains untouched for Undo
+    assert.equal(snapshotBeforeSwap.striker.name, 'Nandhu')
+    assert.equal(snapshotBeforeSwap.nonStriker.name, 'Bharath')
+  })
+
+  it('6. matchRepository.deleteMatch permanently removes a saved match from IndexedDB', async () => {
+    await closeDatabase()
+    setDatabaseFactory(new IDBFactory())
+
+    const rec: PersistedMatchRecord = {
+      schemaVersion: 1,
+      matchId: 'delete-test-1',
+      status: 'completed',
+      ownerUid: null,
+      createdAt: '2026-12-14T10:00:00.000Z',
+      updatedAt: '2026-12-14T10:00:00.000Z',
+      completedAt: '2026-12-14T10:00:00.000Z',
+      teamOne: 'RCB',
+      teamTwo: 'LSG',
+      overs: '6',
+      teamSize: '5',
+      lastManBatting: true,
+      venue: '',
+      competition: '',
+      tossCaller: null,
+      tossCall: null,
+      tossWinner: 'RCB',
+      decision: 'bat',
+      homePlayers: [],
+      visitorPlayers: [],
+      openingStriker: 'Nandhu',
+      openingNonStriker: 'Bharath',
+      openingBowler: 'Mani',
+      score: null,
+      history: [],
+      inningsNumber: 2,
+      firstBattingHome: true,
+      firstInningsScore: null,
+      matchResult: { winner: 'RCB', margin: '10 runs' },
+      battingRoster: [],
+      bowlingRoster: [],
+    }
+
+    await matchRepository.saveMatch(rec)
+    assert.equal((await matchRepository.listMatches()).length, 1)
+
+    await matchRepository.deleteMatch('delete-test-1')
+    assert.equal(await matchRepository.getMatch('delete-test-1'), null)
+    assert.equal((await matchRepository.listMatches()).length, 0)
   })
 })

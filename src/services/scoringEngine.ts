@@ -561,3 +561,22 @@ export function processBatterStatusEvent(
 
   return currentState
 }
+
+/**
+ * Pure helper to swap active striker and non-striker without mutating existing state.
+ * Preserves partnership runs/balls and returns the original state if there is no non-striker.
+ */
+export function swapActiveBatters(currentState: ScoreState): ScoreState {
+  if (!currentState.nonStriker.name) return currentState
+  return {
+    ...currentState,
+    striker: currentState.nonStriker,
+    nonStriker: currentState.striker,
+    partnership: currentState.partnership
+      ? {
+          ...currentState.partnership,
+          batters: [currentState.nonStriker.name, currentState.striker.name],
+        }
+      : currentState.partnership,
+  }
+}

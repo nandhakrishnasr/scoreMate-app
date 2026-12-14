@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type ChangeEvent } from 'react'
+import { useState, useMemo, useRef, type ChangeEvent } from 'react'
 import Icon from '../components/Icon'
 import { BottomNav } from '../components/common/BottomNav'
 import {
@@ -12,7 +12,6 @@ import {
   ScreenShell,
   SegmentedControl,
   StatusChip,
-  Toggle,
 } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useMatch } from '../context/MatchContext'
@@ -21,20 +20,16 @@ import { useSettings } from '../context/SettingsContext'
 import { aggregatePlayerStats } from '../services/statsService'
 import { AuthModal } from '../components/modals/AuthModal'
 import { RestoreConfirmModal } from '../components/modals/RestoreConfirmModal'
-import { googleDriveService } from '../services/googleDriveService'
+import { syncService } from '../services/syncService'
 import {
-  executeDriveBackup,
-  executeDriveDownload,
-  executeDriveDisconnect,
+  executeLocalExport,
   executeRestore,
   inspectBackupSummary,
   sanitizeUserFacingError,
-  formatLastBackupTime,
   type BackupUIOperation,
   type BackupStatusMessage,
   type BackupInspectionSummary,
 } from '../services/backupUIController'
-import { settingsRepository } from '../services/repositories/settingsRepository'
 import { cropAndCompressImage, uploadProfilePhoto, getInitials } from '../services/imageService'
 import type { Screen } from '../types/match'
 import type { RestoreMode } from '../types/database'
@@ -62,9 +57,6 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
   // Cloud & Backup state
   const [operation, setOperation] = useState<BackupUIOperation>('idle')
   const [statusMessage, setStatusMessage] = useState<BackupStatusMessage | null>(null)
-  const [driveConnected, setDriveConnected] = useState<boolean>(() => googleDriveService.isConnected())
-  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null)
-  const [autoBackupEnabled, setAutoBackupEnabled] = useState<boolean>(true)
 
   // Restore Modal State
   const [restoreModalOpen, setRestoreModalOpen] = useState(false)
@@ -89,31 +81,10 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const cameraInputRef = useRef<HTMLInputElement | null>(null)
+  const backupFileInputRef = useRef<HTMLInputElement | null>(null)
 
   const isBusy = operation !== 'idle'
-
-  // Fetch Drive status, last backup, and autoBackup toggle on mount
-  useEffect(() => {
-    let active = true
-    void settingsRepository.getLastSuccessfulDriveBackupAt().then((ts) => {
-      if (active) setLastBackupAt(ts)
-    }).catch(() => {})
-
-    void settingsRepository.isAutoBackupEnabled().then((enabled) => {
-      if (active) setAutoBackupEnabled(enabled)
-    }).catch(() => {})
-
-    if (googleDriveService.isConnected()) {
-      void googleDriveService.findBackupFile().catch(() => {})
-    } else {
-      void googleDriveService.authorize(false).then(() => {
-        if (active) setDriveConnected(true)
-      }).catch(() => {})
-    }
-    return () => {
-      active = false
-    }
-  }, [])
+  const isCloudSignedIn = Boolean(user && !user.isOfflineGuest && !isGuest)
 
   function openEditModal() {
     setEditDisplayName(user?.displayName || (isGuest ? 'Guest Player' : ''))
@@ -187,8 +158,6 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
 
   async function handleSignOut() {
     try {
-      googleDriveService.clearToken()
-      setDriveConnected(false)
       await signOut()
     } catch {
       // Offline/network failure should not prevent local navigation to login screen
@@ -241,18 +210,20 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
     }
   }
 
-  // --- Google Drive Backup Handlers ---
+  // --- Firestore Sync & Local JSON Backup Handlers ---
 
-  async function handleConnectDrive() {
+  async function handleCloudSync() {
     if (isBusy) return
-    setOperation('connecting')
-    setStatusMessage({ type: 'info', text: 'Connecting to Google Drive…' })
+    setOperation('syncing')
+    setStatusMessage({ type: 'info', text: 'Syncing with Firestore cloud…' })
     try {
-      await googleDriveService.authorize(true)
-      setDriveConnected(true)
+      const res = await syncService.syncAll()
+      if (onReloadMatches) {
+        await onReloadMatches()
+      }
       setStatusMessage({
         type: 'success',
-        text: 'Google Drive connected successfully.',
+        text: `Cloud synced (${res.matchesUploaded} uploaded, ${res.matchesDownloaded} downloaded).`,
       })
     } catch (err) {
       setStatusMessage({
@@ -264,24 +235,21 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
     }
   }
 
-  async function handleDriveBackup() {
+  async function handleExportJson() {
     if (isBusy) return
-    setOperation('backing_up_drive')
-    setStatusMessage({ type: 'info', text: 'Backing up to Google Drive…' })
+    setOperation('exporting')
+    setStatusMessage({ type: 'info', text: 'Generating JSON backup…' })
     try {
-      const res = await executeDriveBackup()
+      const res = await executeLocalExport()
       if (res.success) {
-        setDriveConnected(true)
-        const ts = await settingsRepository.getLastSuccessfulDriveBackupAt()
-        setLastBackupAt(ts)
         setStatusMessage({
           type: 'success',
-          text: 'Backup successfully uploaded to Google Drive.',
+          text: `Backup exported (${res.filename ?? 'scoremate_backup.json'}).`,
         })
       } else {
         setStatusMessage({
           type: 'error',
-          text: res.error || 'Google Drive backup failed.',
+          text: res.error || 'Failed to export JSON backup.',
         })
       }
     } finally {
@@ -289,26 +257,23 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
     }
   }
 
-  async function handleDriveRestore() {
-    if (isBusy) return
-    setOperation('downloading_drive')
-    setStatusMessage({ type: 'info', text: 'Downloading backup from Google Drive…' })
+  async function handleBackupFileSelected(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
     try {
-      const res = await executeDriveDownload()
-      if (res.success && res.content) {
-        const summary = inspectBackupSummary(res.content)
-        setPendingRestoreContent(res.content)
-        setPendingRestoreSummary(summary)
-        setRestoreModalOpen(true)
-        setStatusMessage(null)
-      } else {
-        setStatusMessage({
-          type: 'error',
-          text: res.error || 'Failed to download backup from Google Drive.',
-        })
-      }
+      const content = await file.text()
+      const summary = inspectBackupSummary(content)
+      setPendingRestoreContent(content)
+      setPendingRestoreSummary(summary)
+      setRestoreModalOpen(true)
+      setStatusMessage(null)
+    } catch (err) {
+      setStatusMessage({
+        type: 'error',
+        text: sanitizeUserFacingError(err),
+      })
     } finally {
-      setOperation('idle')
+      if (e.target) e.target.value = ''
     }
   }
 
@@ -344,34 +309,6 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
     }
   }
 
-  async function handleDriveDisconnect() {
-    if (isBusy) return
-    setOperation('connecting')
-    try {
-      const res = await executeDriveDisconnect()
-      setDriveConnected(false)
-      if (res.success) {
-        setStatusMessage({
-          type: 'info',
-          text: 'Google Drive disconnected.',
-        })
-      } else {
-        setStatusMessage({
-          type: 'error',
-          text: res.error || 'Failed to disconnect Google Drive.',
-        })
-      }
-    } finally {
-      setOperation('idle')
-    }
-  }
-
-  async function handleAutoBackupToggle(e: ChangeEvent<HTMLInputElement>) {
-    const checked = e.target.checked
-    setAutoBackupEnabled(checked)
-    await settingsRepository.setAutoBackupEnabled(checked)
-  }
-
   // Determine provider display badge
   const providerLabel = isGuest
     ? 'Local guest account'
@@ -391,14 +328,14 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
   const photoURL = user?.photoURL
   const { state: matchState } = useMatch()
   const completedMatches = matchState.completedMatches
-  const allPlayerStats = aggregatePlayerStats(completedMatches)
+  const allPlayerStats = useMemo(() => aggregatePlayerStats(completedMatches), [completedMatches])
   const totalRuns = allPlayerStats.reduce((sum, p) => sum + p.runs, 0)
   const totalWickets = allPlayerStats.reduce((sum, p) => sum + p.wickets, 0)
   const bestScore = allPlayerStats.reduce((max, p) => Math.max(max, p.best), 0)
   const potmCount = completedMatches.filter((m) => Boolean(m.playerOfMatch)).length
 
   const syncStatus: 'synced' | 'syncing' | 'offline' =
-    operation !== 'idle' ? 'syncing' : driveConnected ? 'synced' : 'offline'
+    operation !== 'idle' ? 'syncing' : isCloudSignedIn ? 'synced' : 'offline'
 
   /* ------------------------------------------------------------------------ */
   /* S12: SYNC & BACKUP SUB-SCREEN (no BottomNav)                             */
@@ -406,12 +343,12 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
   if (syncViewOpen) {
     return (
       <ScreenShell surface={browsingSurface} focus>
-        <PageHeader title="Sync" onBack={() => setSyncViewOpen(false)} />
+        <PageHeader title="Sync & backup" onBack={() => setSyncViewOpen(false)} />
 
-        {!driveConnected && (
+        {!isCloudSignedIn && (
           <Card variant="tint-ochre" style={{ padding: '12px 16px' }}>
             <strong style={{ fontSize: '13px', color: 'var(--ochre-ink)' }}>
-              Offline: local changes are saved on this device and will sync once connected.
+              Local mode: matches are saved on this device. Sign in to sync with Firestore cloud.
             </strong>
           </Card>
         )}
@@ -420,65 +357,55 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <StatusChip
               status={syncStatus}
-              label={driveConnected ? 'Connected' : 'Not connected'}
+              label={isCloudSignedIn ? 'Firestore synced' : 'Local only'}
             />
             <span className="sw-caption">
-              {driveConnected ? formatLastBackupTime(lastBackupAt) : 'Never synced'}
+              {completedMatches.length} {completedMatches.length === 1 ? 'match' : 'matches'}
             </span>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <strong style={{ fontSize: '14px', display: 'block' }}>Auto sync</strong>
-              <span className="sw-caption">Automatic 7-day Google Drive backup</span>
-            </div>
-            <Toggle
-              checked={autoBackupEnabled}
-              disabled={isBusy}
-              ariaLabel="Toggle automatic backup"
-              onChange={(checked) =>
-                void handleAutoBackupToggle({
-                  target: { checked },
-                } as ChangeEvent<HTMLInputElement>)
-              }
-            />
-          </div>
-
-          {!driveConnected ? (
+          {isCloudSignedIn ? (
             <PrimaryButton
               variant="primary"
               disabled={isBusy}
-              onClick={handleConnectDrive}
+              onClick={handleCloudSync}
             >
-              {operation === 'connecting' ? 'Connecting…' : 'Connect Google Drive'}
+              {operation === 'syncing' ? 'Syncing…' : 'Sync with cloud now'}
             </PrimaryButton>
           ) : (
-            <div className="sw-stack" style={{ gap: '8px' }}>
-              <PrimaryButton
-                variant="primary"
-                disabled={isBusy}
-                onClick={handleDriveBackup}
-              >
-                {operation === 'backing_up_drive' ? 'Backing up…' : 'Sync now'}
-              </PrimaryButton>
-              <PrimaryButton
-                variant="secondary"
-                disabled={isBusy}
-                onClick={handleDriveRestore}
-              >
-                {operation === 'downloading_drive' ? 'Downloading…' : 'Restore from backup'}
-              </PrimaryButton>
-              <PrimaryButton
-                variant="ghost"
-                size="small"
-                disabled={isBusy}
-                style={{ borderColor: 'var(--seam)', color: 'var(--seam)' }}
-                onClick={handleDriveDisconnect}
-              >
-                Disconnect Drive
-              </PrimaryButton>
-            </div>
+            <PrimaryButton
+              variant="primary"
+              disabled={isBusy}
+              onClick={() => setScreen('login')}
+            >
+              Sign in for cloud sync
+            </PrimaryButton>
           )}
+        </Card>
+
+        <Card className="sw-stack" style={{ gap: '10px' }}>
+          <div>
+            <strong style={{ fontSize: '15px', display: 'block' }}>Local JSON backup</strong>
+            <span className="sw-caption">
+              Export or restore all matches, teams, and players as a single JSON file.
+            </span>
+          </div>
+          <div className="sw-stack" style={{ gap: '8px' }}>
+            <PrimaryButton
+              variant="secondary"
+              disabled={isBusy}
+              onClick={handleExportJson}
+            >
+              {operation === 'exporting' ? 'Exporting…' : 'Export JSON backup'}
+            </PrimaryButton>
+            <PrimaryButton
+              variant="secondary"
+              disabled={isBusy}
+              onClick={() => backupFileInputRef.current?.click()}
+            >
+              {operation === 'restoring' ? 'Restoring…' : 'Import JSON backup'}
+            </PrimaryButton>
+          </div>
         </Card>
 
         {statusMessage && (
@@ -486,6 +413,26 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
             <span style={{ fontSize: '13px', fontWeight: 600 }}>{statusMessage.text}</span>
           </Card>
         )}
+
+        <input
+          ref={backupFileInputRef}
+          type="file"
+          accept=".json,application/json"
+          style={{ display: 'none' }}
+          onChange={handleBackupFileSelected}
+        />
+
+        <RestoreConfirmModal
+          isOpen={restoreModalOpen}
+          isRestoring={operation === 'restoring'}
+          backupSummary={pendingRestoreSummary}
+          onCancel={() => {
+            setRestoreModalOpen(false)
+            setPendingRestoreContent(null)
+            setPendingRestoreSummary(null)
+          }}
+          onConfirm={handleConfirmRestore}
+        />
       </ScreenShell>
     )
   }
@@ -599,7 +546,7 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
         />
         <ListRow
           title="Sync & backup"
-          caption={driveConnected ? 'Google Drive connected' : 'Local only'}
+          caption={isCloudSignedIn ? 'Firestore cloud + JSON' : 'Local JSON backup'}
           chevron
           onClick={() => setSyncViewOpen(true)}
         />

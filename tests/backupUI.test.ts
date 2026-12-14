@@ -3,9 +3,6 @@ import assert from 'node:assert/strict'
 import {
   executeLocalExport,
   executeRestore,
-  executeDriveBackup,
-  executeDriveDownload,
-  executeDriveDisconnect,
   inspectBackupSummary,
   sanitizeUserFacingError,
 } from '../src/services/backupUIController.ts'
@@ -15,12 +12,6 @@ import {
   BACKUP_VERSION,
   APP_VERSION,
 } from '../src/services/backupService.ts'
-import {
-  googleDriveService,
-  GoogleDriveError,
-  type OAuthTokenProvider,
-  type OAuthToken,
-} from '../src/services/googleDriveService.ts'
 import { setFirestoreAdapter, type FirestoreAdapter } from '../src/services/firestore.ts'
 import { firebaseAuth } from '../src/services/firebase.ts'
 import { matchRepository } from '../src/services/repositories/matchRepository.ts'
@@ -64,33 +55,6 @@ class MemoryFirestoreAdapter implements FirestoreAdapter {
 
   clear(): void {
     this.store.clear()
-  }
-}
-
-// In-memory Mock OAuth Provider for Drive tests
-class MockOAuthProvider implements OAuthTokenProvider {
-  token: OAuthToken | null = null
-  configured = true
-
-  isConfigured(): boolean {
-    return this.configured
-  }
-  getInMemoryToken(): OAuthToken | null {
-    return this.token
-  }
-  async requestToken(): Promise<OAuthToken> {
-    this.token = {
-      accessToken: 'test-oauth-token',
-      expiresAt: Date.now() + 3600 * 1000,
-      scope: 'https://www.googleapis.com/auth/drive.appdata',
-    }
-    return this.token
-  }
-  async revokeToken(): Promise<void> {
-    this.token = null
-  }
-  clearToken(): void {
-    this.token = null
   }
 }
 
@@ -163,7 +127,6 @@ async function createValidSnapshotJson(matches: PersistedMatchRecord[]): Promise
 
 describe('Milestone 4.6 — Backup & Restore UI + Final Integration', () => {
   let mockFirestore: MemoryFirestoreAdapter
-  let mockOAuth: MockOAuthProvider
   let downloads: Array<{ content: string; filename: string }>
 
   beforeEach(async () => {
@@ -172,9 +135,6 @@ describe('Milestone 4.6 — Backup & Restore UI + Final Integration', () => {
 
     mockFirestore = new MemoryFirestoreAdapter()
     setFirestoreAdapter(mockFirestore)
-
-    mockOAuth = new MockOAuthProvider()
-    googleDriveService.setTokenProvider(mockOAuth)
 
     downloads = []
     // Mock globalThis.document and Blob for file download testing
@@ -342,115 +302,6 @@ describe('Milestone 4.6 — Backup & Restore UI + Final Integration', () => {
     // Local data is preserved and not rolled back
     const local = await matchRepository.getMatch('m_fail_cloud')
     assert.ok(local)
-  })
-
-  // ==================================================
-  // G. Google Drive Backup
-  // ==================================================
-  it('G. Google Drive backup orchestrates snapshot creation and upload', async () => {
-    await matchRepository.saveMatch(createSampleMatch('m_drive_g', 'DriveMatch'))
-
-    // Mock fetch for Google Drive upload
-    let uploadedBody = ''
-    googleDriveService.setFetch(async (_url, init) => {
-      if (init?.method === 'GET') {
-        // findBackupFile returns empty files array
-        return new Response(JSON.stringify({ files: [] }), { status: 200 })
-      }
-      if (init?.method === 'POST') {
-        uploadedBody = String(init.body)
-        return new Response(
-          JSON.stringify({ id: 'file_drive_123', name: 'scoremate_backup.json', modifiedTime: new Date().toISOString() }),
-          { status: 200 }
-        )
-      }
-      return new Response('Not found', { status: 404 })
-    })
-
-    const res = await executeDriveBackup()
-    assert.equal(res.success, true)
-    assert.equal(res.metadata?.id, 'file_drive_123')
-    assert.ok(uploadedBody.includes('m_drive_g'))
-  })
-
-  // ==================================================
-  // H. Google Drive Restore
-  // ==================================================
-  it('H. Google Drive restore downloads backup and passes it to atomic restore', async () => {
-    const backupMatch = createSampleMatch('m_drive_h', 'RestoredFromDrive')
-    const validJson = await createValidSnapshotJson([backupMatch])
-
-    googleDriveService.setFetch(async (url, init) => {
-      if (String(url).includes('files?') && init?.method === 'GET') {
-        return new Response(
-          JSON.stringify({
-            files: [{ id: 'file_cloud_h', name: 'scoremate_backup.json', modifiedTime: '2026-09-18T12:00:00Z', size: String(validJson.length) }],
-          }),
-          { status: 200 }
-        )
-      }
-      if (String(url).includes('file_cloud_h') && init?.method === 'GET') {
-        return new Response(validJson, { status: 200 })
-      }
-      return new Response('Not found', { status: 404 })
-    })
-
-    // 1. Download
-    const downloadRes = await executeDriveDownload()
-    assert.equal(downloadRes.success, true)
-    assert.ok(downloadRes.content)
-
-    // 2. Restore
-    const restoreRes = await executeRestore(downloadRes.content, 'merge', true)
-    assert.equal(restoreRes.localSuccess, true)
-
-    // 3. Verify in IndexedDB
-    const saved = await matchRepository.getMatch('m_drive_h')
-    assert.ok(saved)
-  })
-
-  // ==================================================
-  // I. OAuth Error Mapping
-  // ==================================================
-  it('I. Maps OAuth structured errors cleanly to concise user-friendly messages', () => {
-    const errCancelled = new GoogleDriveError('OAUTH_CANCELLED', 'User closed the popup')
-    assert.equal(sanitizeUserFacingError(errCancelled), 'Google Drive authorization was cancelled.')
-
-    const errNotConfigured = new GoogleDriveError('OAUTH_NOT_CONFIGURED', 'Missing client id')
-    assert.equal(
-      sanitizeUserFacingError(errNotConfigured),
-      'Google Drive integration is not configured with a valid Client ID.'
-    )
-
-    const errReauth = new GoogleDriveError('OAUTH_REAUTHORIZATION_REQUIRED', 'Consent needed')
-    assert.equal(
-      sanitizeUserFacingError(errReauth),
-      'Your Google Drive authorization has expired. Please sign in and authorize again.'
-    )
-
-    const errNotFound = new GoogleDriveError('BACKUP_FILE_NOT_FOUND', 'File absent')
-    assert.equal(
-      sanitizeUserFacingError(errNotFound),
-      'No ScoreMate backup file was found in your Google Drive.'
-    )
-  })
-
-  // ==================================================
-  // J. Duplicate-Click / Concurrency Protection
-  // ==================================================
-  it('J. Disconnect and operations reject or guard against invalid concurrent states', async () => {
-    let revokeCalled = false
-    mockOAuth.revokeToken = async () => {
-      revokeCalled = true
-      mockOAuth.token = null
-    }
-    await mockOAuth.requestToken()
-    assert.equal(googleDriveService.isConnected(), true)
-
-    const disconnectRes = await executeDriveDisconnect()
-    assert.equal(disconnectRes.success, true)
-    assert.equal(revokeCalled, true)
-    assert.equal(googleDriveService.isConnected(), false)
   })
 
   // ==================================================

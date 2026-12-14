@@ -2,14 +2,7 @@ import {
   exportBackupJson as serviceExportBackupJson,
   triggerFileDownload,
   importBackupFile as serviceImportBackupFile,
-  createSnapshot,
-  serializeSnapshot,
 } from './backupService.ts'
-import {
-  googleDriveService,
-  GoogleDriveError,
-  type DriveFileMetadata,
-} from './googleDriveService.ts'
 import { syncService, type PostRestoreReconciliationResult } from './syncService.ts'
 import { BackupValidationError, type RestoreMode, type RestoreResult } from '../types/database.ts'
 
@@ -17,9 +10,6 @@ export type BackupUIOperation =
   | 'idle'
   | 'exporting'
   | 'importing'
-  | 'connecting'
-  | 'backing_up_drive'
-  | 'downloading_drive'
   | 'restoring'
   | 'syncing'
 
@@ -50,29 +40,6 @@ export interface RestoreExecutionResult {
  */
 export function sanitizeUserFacingError(err: unknown): string {
   if (!err) return 'An unknown error occurred.'
-
-  if (err instanceof GoogleDriveError) {
-    switch (err.code) {
-      case 'OAUTH_NOT_CONFIGURED':
-        return 'Google Drive integration is not configured with a valid Client ID.'
-      case 'OAUTH_AUTHORIZATION_REQUIRED':
-        return 'Google Drive authorization is required. Please connect your account.'
-      case 'OAUTH_REAUTHORIZATION_REQUIRED':
-        return 'Your Google Drive authorization has expired. Please sign in and authorize again.'
-      case 'OAUTH_CANCELLED':
-        return 'Google Drive authorization was cancelled.'
-      case 'BACKUP_FILE_NOT_FOUND':
-        return 'No ScoreMate backup file was found in your Google Drive.'
-      case 'NETWORK_ERROR':
-        return 'Unable to connect to Google Drive. Please check your network connection.'
-      case 'DRIVE_API_ERROR':
-        return 'Google Drive service returned an error. Please try again later.'
-      case 'REVOCATION_FAILED':
-        return 'Unable to revoke Google authorization on the server. Local session was cleared.'
-      default:
-        return 'A Google Drive communication error occurred.'
-    }
-  }
 
   if (err instanceof BackupValidationError) {
     switch (err.code) {
@@ -235,8 +202,6 @@ export async function executeRestore(
   }
 }
 
-import { settingsRepository } from './repositories/settingsRepository.ts'
-
 /**
  * Formats an ISO backup timestamp into a user-friendly string (e.g. "Today, 3:42 PM" or "Never").
  */
@@ -264,62 +229,5 @@ export function formatLastBackupTime(isoTimestamp: string | null): string {
     return `${dateStr}, ${timeStr}`
   } catch {
     return 'Never'
-  }
-}
-
-/**
- * Orchestrates Google Drive Backup:
- * 1. Creates snapshot through BackupService
- * 2. Serializes it
- * 3. Sends through GoogleDriveService
- * 4. Persists lastSuccessfulDriveBackupAt ONLY upon verified success
- */
-export async function executeDriveBackup(): Promise<{
-  success: boolean
-  metadata?: DriveFileMetadata
-  error?: string
-}> {
-  try {
-    const snapshot = await createSnapshot()
-    const json = serializeSnapshot(snapshot)
-    const metadata = await googleDriveService.uploadBackup(json)
-    const nowIso = new Date().toISOString()
-    await settingsRepository.setLastSuccessfulDriveBackupAt(nowIso)
-    return { success: true, metadata }
-  } catch (err) {
-    return { success: false, error: sanitizeUserFacingError(err) }
-  }
-}
-
-/**
- * Orchestrates Google Drive Restore Download:
- * Downloads raw JSON from Google Drive appDataFolder for subsequent confirmation & restore.
- */
-export async function executeDriveDownload(): Promise<{
-  success: boolean
-  content?: string
-  error?: string
-}> {
-  try {
-    const content = await googleDriveService.downloadBackup()
-    return { success: true, content }
-  } catch (err) {
-    return { success: false, error: sanitizeUserFacingError(err) }
-  }
-}
-
-/**
- * Orchestrates Google Drive Disconnect.
- * Calls googleDriveService.disconnect() to revoke OAuth grant and purge cached state.
- */
-export async function executeDriveDisconnect(): Promise<{
-  success: boolean
-  error?: string
-}> {
-  try {
-    await googleDriveService.disconnect()
-    return { success: true }
-  } catch (err) {
-    return { success: false, error: sanitizeUserFacingError(err) }
   }
 }
