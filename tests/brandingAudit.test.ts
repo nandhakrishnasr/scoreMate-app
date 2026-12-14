@@ -73,7 +73,7 @@ describe('Phase 7 — ScoreMate Branding & App Identity Audit', () => {
   it('6. PDF export uses ScoreMate in title header', () => {
     const exportPath = path.join(ROOT_DIR, 'src/services/exportService.ts')
     const content = fs.readFileSync(exportPath, 'utf8')
-    assert.match(content, /addText\('ScoreMate - Match Scorecard', 18, true\)/)
+    assert.match(content, /SCOREMATE\s+·\s+OFFICIAL MATCH SCORECARD/)
     assert.doesNotMatch(content, /Gully Scorer - Match Scorecard/)
   })
 

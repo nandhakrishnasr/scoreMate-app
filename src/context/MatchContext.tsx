@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { CompletedMatch, MatchResult, SavedAppState, ScoreState, Screen, SquadPlayer } from '../types/match'
+import { DEFAULT_MATCH_RULES, type CompletedMatch, type MatchResult, type MatchRules, type SavedAppState, type ScoreState, type Screen, type SquadPlayer } from '../types/match'
 import type { useScoring } from '../hooks/useScoring'
 import { matchRepository } from '../services/repositories/matchRepository.ts'
 import { migrateLocalStorageToIndexedDB } from '../services/migrationService.ts'
@@ -21,6 +21,7 @@ export type MatchState = {
   overs: string
   teamSize: string
   lastManBatting: boolean
+  matchRules: MatchRules
   venue: string
   competition: string
   tossCaller: 'host' | 'visitor' | null
@@ -58,6 +59,7 @@ export type MatchState = {
   setOvers: (value: string) => void
   setTeamSize: (value: string) => void
   setLastManBatting: (value: boolean) => void
+  setMatchRules: (value: MatchRules | ((prev: MatchRules) => MatchRules)) => void
   setVenue: (value: string) => void
   setCompetition: (value: string) => void
   setTossCaller: (value: 'host' | 'visitor' | null) => void
@@ -122,6 +124,7 @@ export function useMatchState(): MatchState {
   const [overs, setOvers] = useState('8')
   const [teamSize, setTeamSize] = useState('11')
   const [lastManBatting, setLastManBatting] = useState(false)
+  const [matchRules, setMatchRules] = useState<MatchRules>(DEFAULT_MATCH_RULES)
   const [venue, setVenue] = useState('')
   const [competition, setCompetition] = useState('')
   const [tossCaller, setTossCaller] = useState<'host' | 'visitor' | null>(null)
@@ -153,6 +156,9 @@ export function useMatchState(): MatchState {
   const [authMessage, setAuthMessage] = useState('')
   const completedMatchesLoaded = useRef(false)
   const storageReady = useRef(false)
+  const pendingRecordRef = useRef<PersistedMatchRecord | null>(null)
+  const createdAtRef = useRef<string>(new Date().toISOString())
+  const lastMatchIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     let isMounted = true
@@ -180,12 +186,14 @@ export function useMatchState(): MatchState {
         // 2. Recover active match from IndexedDB
         const active = await matchRepository.getActiveMatch()
         if (isMounted && active) {
+          createdAtRef.current = active.createdAt || new Date().toISOString()
           setMatchId(active.matchId)
           if (active.screen) {
             setRecoveredScreen(active.screen)
           }
           setScreen('login')
           setTeamOne(active.teamOne); setTeamTwo(active.teamTwo); setOvers(active.overs); setTeamSize(active.teamSize); setLastManBatting(active.lastManBatting)
+          if (active.matchRules) setMatchRules({ ...DEFAULT_MATCH_RULES, ...active.matchRules })
           setVenue(active.venue); setCompetition(active.competition); setTossCaller(active.tossCaller); setTossCall(active.tossCall); setTossWinner(active.tossWinner); setDecision(active.decision)
           setHomePlayers(active.homePlayers); setVisitorPlayers(active.visitorPlayers); setOpeningStriker(active.openingStriker); setOpeningNonStriker(active.openingNonStriker); setOpeningBowler(active.openingBowler)
           setScore(active.score); setHistory(active.history); setInningsNumber(active.inningsNumber); setFirstBattingHome(active.firstBattingHome); setFirstInningsScore(active.firstInningsScore); setMatchResult(active.matchResult); setBattingRoster(active.battingRoster); setBowlingRoster(active.bowlingRoster)
@@ -232,48 +240,58 @@ export function useMatchState(): MatchState {
     }
   }, [])
 
-  const pendingRecordRef = useRef<PersistedMatchRecord | null>(null)
-
   /** Synchronously discards any pending debounce write. Must be called before
-   *  setMatchId(null) during finishMatch/endMatch to prevent the effect cleanup
-   *  from overwriting the terminal record with a stale in_progress snapshot. */
+   *  setMatchId(null) during finishMatch/endMatch to prevent the unmount/visibility
+   *  flush from overwriting the terminal record with a stale in_progress snapshot. */
   const flushPending = useCallback(() => {
     pendingRecordRef.current = null
   }, [])
 
-  // Flush pending persistence on visibility change or pagehide (e.g. mobile app backgrounding/closing)
+  // Flush pending persistence on visibility change, pagehide, or unmount
   useEffect(() => {
-    function flushPending() {
-      if (document.visibilityState === 'hidden' && pendingRecordRef.current) {
+    function flushNow() {
+      if (pendingRecordRef.current) {
         void matchRepository.saveMatch(pendingRecordRef.current)
         pendingRecordRef.current = null
       }
     }
-    window.addEventListener('visibilitychange', flushPending)
-    window.addEventListener('pagehide', flushPending)
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'hidden') flushNow()
+    }
+    window.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('pagehide', flushNow)
     return () => {
-      window.removeEventListener('visibilitychange', flushPending)
-      window.removeEventListener('pagehide', flushPending)
+      window.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('pagehide', flushNow)
+      flushNow()
     }
   }, [])
 
-  // Controlled debounced persistence to IndexedDB
+  // Controlled 400ms debounced persistence to IndexedDB
   useEffect(() => {
     if (!storageReady.current || !matchId) return
     if (!teamOne.trim() && !teamTwo.trim()) return
+
+    if (lastMatchIdRef.current !== matchId) {
+      if (lastMatchIdRef.current !== null) {
+        createdAtRef.current = new Date().toISOString()
+      }
+      lastMatchIdRef.current = matchId
+    }
 
     const record: PersistedMatchRecord = {
       schemaVersion: 1,
       matchId,
       status: 'in_progress',
       ownerUid: firebaseAuth.currentUser?.uid ?? null,
-      createdAt: new Date().toISOString(),
+      createdAt: createdAtRef.current,
       updatedAt: new Date().toISOString(),
       teamOne,
       teamTwo,
       overs,
       teamSize,
       lastManBatting,
+      matchRules,
       venue,
       competition,
       tossCaller,
@@ -307,10 +325,6 @@ export function useMatchState(): MatchState {
 
     return () => {
       clearTimeout(timer)
-      if (pendingRecordRef.current) {
-        void matchRepository.saveMatch(pendingRecordRef.current)
-        pendingRecordRef.current = null
-      }
     }
   }, [
     matchId,
@@ -320,6 +334,7 @@ export function useMatchState(): MatchState {
     overs,
     teamSize,
     lastManBatting,
+    matchRules,
     venue,
     competition,
     tossCaller,
@@ -350,6 +365,7 @@ export function useMatchState(): MatchState {
     overs,
     teamSize,
     lastManBatting,
+    matchRules,
     venue,
     competition,
     tossCaller,
@@ -387,6 +403,7 @@ export function useMatchState(): MatchState {
     setOvers,
     setTeamSize,
     setLastManBatting,
+    setMatchRules,
     setVenue,
     setCompetition,
     setTossCaller,

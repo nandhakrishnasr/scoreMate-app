@@ -1,7 +1,13 @@
 import { useState } from 'react'
-import { Header } from '../components/common/Header'
-import { SelectField } from '../components/common/SelectField'
 import { SelectionSheet } from '../components/common/SelectionSheet'
+import {
+  Card,
+  ListRow,
+  PageHeader,
+  PrimaryButton,
+  ScreenShell,
+} from '../components/ui'
+import { useSeamTheme } from '../context/ThemeContext'
 import type { Screen, SquadPlayer } from '../types/match'
 
 export interface OpeningSelectScreenProps {
@@ -24,6 +30,7 @@ export interface OpeningSelectScreenProps {
 }
 
 export function OpeningSelectScreen(props: OpeningSelectScreenProps) {
+  const { browsingSurface } = useSeamTheme()
   const [selecting, setSelecting] = useState<'striker' | 'nonStriker' | 'bowler' | null>(null)
   const battingIsHome =
     (props.tossWinner === 'host' && props.decision === 'bat') ||
@@ -33,59 +40,79 @@ export function OpeningSelectScreen(props: OpeningSelectScreenProps) {
   const battingTeam = battingIsHome ? props.teamOne : props.teamTwo
   const bowlingTeam = battingIsHome ? props.teamTwo : props.teamOne
 
-  const getLabel = (name: string, players: SquadPlayer[]) =>
-    players.find((p) => p.name === name)
-      ? `${name} · ${players.find((p) => p.name === name)?.hand}-hand`
-      : ''
+  const getLabel = (name: string, players: SquadPlayer[]) => {
+    const found = players.find((p) => p.name === name)
+    return found ? `${name} · ${found.hand}-hand` : 'Tap to choose'
+  }
 
   return (
-    <div className="app-shell opening-select-screen">
-      <Header title="Opening lineup" onBack={() => props.setScreen('roster')} />
-      <main className="opening-content">
-        <div className="opening-intro">
-          <span className="home-kicker">
-            {battingTeam} batting first · {props.overs} overs
-          </span>
-          <h2>Choose the opening pair</h2>
-          <p>Select the two batters and the bowler for the first delivery.</p>
+    <ScreenShell surface={browsingSurface} focus>
+      <PageHeader title="Opening lineup" onBack={() => props.setScreen('roster')} />
+
+      <div className="sw-stack" style={{ gap: '4px' }}>
+        <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+          {battingTeam} batting first · {props.overs} overs
+        </span>
+        <span className="sw-caption">
+          Select the two opening batters and the first bowler.
+        </span>
+      </div>
+
+      <Card className="sw-stack" style={{ gap: '4px' }}>
+        <span className="sw-micro" style={{ color: 'var(--muted)', marginBottom: '4px' }}>
+          Opening batters · {battingTeam}
+        </span>
+        <ListRow
+          title="Striker"
+          caption={getLabel(props.openingStriker, battingPlayers)}
+          chevron
+          onClick={() => setSelecting('striker')}
+        />
+        <ListRow
+          title="Non-striker"
+          caption={getLabel(props.openingNonStriker, battingPlayers)}
+          chevron
+          onClick={() => setSelecting('nonStriker')}
+        />
+      </Card>
+
+      <Card className="sw-stack" style={{ gap: '4px' }}>
+        <span className="sw-micro" style={{ color: 'var(--muted)', marginBottom: '4px' }}>
+          Opening bowler · {bowlingTeam}
+        </span>
+        <ListRow
+          title="Bowler"
+          caption={getLabel(props.openingBowler, bowlingPlayers)}
+          chevron
+          onClick={() => setSelecting('bowler')}
+        />
+      </Card>
+
+      {props.playerMessage && (
+        <div
+          role="alert"
+          style={{
+            padding: '10px 14px',
+            borderRadius: '14px',
+            border: '1.5px solid var(--seam)',
+            color: 'var(--seam)',
+            fontSize: '13px',
+            fontWeight: 600,
+          }}
+        >
+          {props.playerMessage}
         </div>
-        <section className="opening-selects">
-          <div className="sheet-title">
-            Opening batters <span>{battingTeam}</span>
-          </div>
-          <SelectField
-            label="Striker"
-            value={getLabel(props.openingStriker, battingPlayers)}
-            onClick={() => setSelecting('striker')}
-            placeholder="Select striker"
-          />
-          <SelectField
-            label="Non-striker"
-            value={getLabel(props.openingNonStriker, battingPlayers)}
-            onClick={() => setSelecting('nonStriker')}
-            placeholder="Select non-striker"
-          />
-        </section>
-        <section className="opening-selects">
-          <div className="sheet-title">
-            Opening bowler <span>{bowlingTeam}</span>
-          </div>
-          <SelectField
-            label="Bowler"
-            value={getLabel(props.openingBowler, bowlingPlayers)}
-            onClick={() => setSelecting('bowler')}
-            placeholder="Select opening bowler"
-          />
-        </section>
-        {props.playerMessage && <p className="form-message">{props.playerMessage}</p>}
-        <button className="primary-button wide-button" onClick={props.beginInnings}>
-          Start innings <span>→</span>
-        </button>
-      </main>
+      )}
+
+      <PrimaryButton variant="primary" onClick={props.beginInnings}>
+        Start innings →
+      </PrimaryButton>
+
       {selecting === 'striker' && (
         <SelectionSheet
           title="Select striker"
           options={battingPlayers}
+          onClose={() => setSelecting(null)}
           onSelect={(name) => {
             props.setOpeningStriker(name)
             setSelecting(null)
@@ -96,6 +123,7 @@ export function OpeningSelectScreen(props: OpeningSelectScreenProps) {
         <SelectionSheet
           title="Select non-striker"
           options={battingPlayers}
+          onClose={() => setSelecting(null)}
           onSelect={(name) => {
             props.setOpeningNonStriker(name)
             setSelecting(null)
@@ -106,13 +134,14 @@ export function OpeningSelectScreen(props: OpeningSelectScreenProps) {
         <SelectionSheet
           title="Select bowler"
           options={bowlingPlayers}
+          onClose={() => setSelecting(null)}
           onSelect={(name) => {
             props.setOpeningBowler(name)
             setSelecting(null)
           }}
         />
       )}
-    </div>
+    </ScreenShell>
   )
 }
 

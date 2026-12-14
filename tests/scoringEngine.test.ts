@@ -955,7 +955,7 @@ describe('Delivery Truth Table Verification', () => {
     assert.equal(result.nextState.runs, 3) // 1 NB + 2 Byes
     assert.equal(result.nextState.bowler.runs, 1) // Only 1 NB charged to bowler
     assert.equal(result.nextState.striker.runs, 0)
-    assert.equal(result.nextState.striker.balls, 0) // Striker did not face legal ball or hit off bat
+    assert.equal(result.nextState.striker.balls, 1) // No-balls count as balls faced by the striker (unlike wides)
     assert.equal(result.nextState.balls, 0)
     assert.equal(result.nextState.freeHit, true) // Free Hit awarded
     assert.equal(result.nextState.striker.name, 'Player A') // 2 completed runs is even -> strike retained
@@ -1223,5 +1223,68 @@ describe('Delivery Truth Table Verification', () => {
     assert.equal(result.nextState.partnership.batters[1], 'Player B')
     assert.equal(result.nextState.partnership.runs, 16)
     assert.equal(result.nextState.partnership.balls, 13)
+  })
+
+  it('Phase A: LBW dismissal includes bowler name', () => {
+    const initial = createInitialState(0)
+    const result = processDelivery(
+      initial,
+      {
+        batterRuns: 0,
+        extras: emptyExtras(),
+        completedRuns: 0,
+        isLegal: true,
+        wicket: {
+          kind: 'LBW',
+          dismissedBatter: 'striker',
+          dismissedPlayerName: 'Player A',
+          runsCompleted: 0,
+        },
+      },
+      defaultOptions,
+    )
+
+    assert.equal(result.dismissedPlayer?.dismissal, 'lbw b Bowler X')
+    assert.equal(result.nextState.wicketStreak, 1)
+  })
+
+  it('Phase A: Run Out does not increment bowler wicketStreak', () => {
+    const initial = createInitialState(0)
+    const result = processDelivery(
+      initial,
+      {
+        batterRuns: 0,
+        extras: emptyExtras(),
+        completedRuns: 0,
+        isLegal: true,
+        wicket: {
+          kind: 'Run Out',
+          dismissedBatter: 'striker',
+          dismissedPlayerName: 'Player A',
+          helper: 'Fielder Z',
+          runsCompleted: 0,
+        },
+      },
+      defaultOptions,
+    )
+
+    assert.equal(result.nextState.wickets, 1)
+    assert.equal(result.nextState.wicketStreak, 0)
+  })
+
+  it('Phase A: Retired Hurt with placeholder does not pollute battingStats', () => {
+    const initial = createInitialState(0)
+    const next = processBatterStatusEvent(
+      initial,
+      'Retired Hurt',
+      'Player A',
+      'Choose next batter',
+    )
+
+    assert.equal(
+      next.battingStats.some((p) => p.name === 'Choose next batter'),
+      false,
+    )
+    assert.equal(next.striker.name, 'Choose next batter')
   })
 })

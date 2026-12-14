@@ -1,32 +1,82 @@
 import { useState, useEffect } from 'react'
-import Icon from '../components/Icon.tsx'
-import { Header } from '../components/common/Header.tsx'
-import { PlayerRow } from '../components/common/PlayerRow.tsx'
 import { InningsCharts } from '../components/scoring/InningsCharts.tsx'
+import {
+  BallPip,
+  BallPipRow,
+  BottomSheet,
+  Card,
+  FlipDigits,
+  HeroCard,
+  PageHeader,
+  PrimaryButton,
+  ScreenShell,
+  StatusChip,
+  TextField,
+} from '../components/ui'
+import { useSeamTheme } from '../context/ThemeContext'
 import type { LiveMatchSnapshot } from '../types/match.ts'
 import { createLiveBroadcastChannel, decodeLiveMatchFromUrl } from '../services/liveShareService.ts'
+import { subscribeToCloudLiveMatch } from '../services/liveStreamCloudService.ts'
 
 export interface LiveViewerScreenProps {
-  initialSnapshot: LiveMatchSnapshot
+  initialSnapshot: LiveMatchSnapshot | null
+  cloudShareCode?: string | null
   onExit: () => void
 }
 
-export function LiveViewerScreen({ initialSnapshot, onExit }: LiveViewerScreenProps) {
-  const [snapshot, setSnapshot] = useState<LiveMatchSnapshot>(initialSnapshot)
+function pipStateForLabel(label: string, legal: boolean): 'dot' | 'run' | 'four' | 'six' | 'wicket' | 'extra' {
+  const upper = label.toUpperCase()
+  if (upper.includes('W') && !upper.includes('WD')) return 'wicket'
+  if (!legal || upper.includes('WD') || upper.includes('NB')) return 'extra'
+  if (label === '4') return 'four'
+  if (label === '6') return 'six'
+  if (label === '0' || label === '·') return 'dot'
+  return 'run'
+}
+
+export function LiveViewerScreen({
+  initialSnapshot,
+  cloudShareCode = null,
+  onExit,
+}: LiveViewerScreenProps) {
+  const { browsingSurface } = useSeamTheme()
+  const [snapshot, setSnapshot] = useState<LiveMatchSnapshot | null>(initialSnapshot)
+  const [cloudError, setCloudError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date())
   const [showImportDialog, setShowImportDialog] = useState(false)
   const [importInput, setImportInput] = useState('')
 
-  // Listen to live broadcast channel for instant real-time updates
+  useEffect(() => {
+    if (!cloudShareCode) return
+    const unsubscribe = subscribeToCloudLiveMatch(
+      cloudShareCode,
+      (updated) => {
+        setSnapshot(updated)
+        setCloudError(null)
+        setLastUpdated(new Date())
+      },
+      (err) => {
+        setCloudError(err)
+      },
+    )
+    return () => unsubscribe()
+  }, [cloudShareCode])
+
   useEffect(() => {
     const channel = createLiveBroadcastChannel((updated) => {
-      if (updated.id === snapshot.id || (updated.teamOne === snapshot.teamOne && updated.teamTwo === snapshot.teamTwo)) {
-        setSnapshot(updated)
-        setLastUpdated(new Date())
-      }
+      setSnapshot((prev) => {
+        if (
+          !prev ||
+          updated.id === prev.id ||
+          (updated.teamOne === prev.teamOne && updated.teamTwo === prev.teamTwo)
+        ) {
+          setLastUpdated(new Date())
+          return updated
+        }
+        return prev
+      })
     })
 
-    // Also listen to hashchange if URL is updated
     const handleHashChange = () => {
       const decoded = decodeLiveMatchFromUrl()
       if (decoded) {
@@ -36,12 +86,38 @@ export function LiveViewerScreen({ initialSnapshot, onExit }: LiveViewerScreenPr
     }
 
     window.addEventListener('hashchange', handleHashChange)
-
     return () => {
       channel.close()
       window.removeEventListener('hashchange', handleHashChange)
     }
-  }, [snapshot.id, snapshot.teamOne, snapshot.teamTwo])
+  }, [])
+
+  if (!snapshot) {
+    return (
+      <ScreenShell surface={browsingSurface} focus>
+        <PageHeader
+          title={cloudShareCode ? `Live · ${cloudShareCode}` : 'Live Spectator'}
+          onBack={onExit}
+        />
+        <Card className="sw-stack" style={{ gap: '12px', textAlign: 'center', padding: '28px 18px' }}>
+          {cloudError ? (
+            <>
+              <span style={{ color: 'var(--seam)', fontSize: '14px', fontWeight: 600 }}>
+                {cloudError}
+              </span>
+              <PrimaryButton variant="secondary" onClick={onExit}>
+                Back to ScoreMate
+              </PrimaryButton>
+            </>
+          ) : (
+            <span className="sw-caption">
+              Connecting to live match stream {cloudShareCode ? `(${cloudShareCode})` : ''}…
+            </span>
+          )}
+        </Card>
+      </ScreenShell>
+    )
+  }
 
   const score = snapshot.score
   const battingTeam =
@@ -56,6 +132,13 @@ export function LiveViewerScreen({ initialSnapshot, onExit }: LiveViewerScreenPr
   const overs = snapshot.overs
   const overNumber = Math.floor(score.balls / 6)
   const ballNumber = score.balls % 6
+  const crrOrRrrLabel = snapshot.target && !score.inningsComplete ? 'RRR' : 'CRR'
+  const crrOrRrrValue =
+    snapshot.target && !score.inningsComplete && score.balls < overs * 6
+      ? (Math.max(0, snapshot.target - score.runs) / ((overs * 6 - score.balls) / 6)).toFixed(2)
+      : score.balls
+        ? (score.runs / (score.balls / 6)).toFixed(2)
+        : '0.00'
 
   function handleManualUpdate() {
     if (!importInput.trim()) return
@@ -71,200 +154,188 @@ export function LiveViewerScreen({ initialSnapshot, onExit }: LiveViewerScreenPr
   }
 
   return (
-    <div className="app-shell live-viewer-shell">
-      <Header
-        title={`${snapshot.teamOne} vs ${snapshot.teamTwo}`}
+    <ScreenShell surface={browsingSurface} focus>
+      <PageHeader
+        title={`${snapshot.teamOne} v ${snapshot.teamTwo}`}
         onBack={onExit}
-        action="🏠"
-        onAction={onExit}
+        right={<StatusChip status={cloudError ? 'offline' : 'synced'} />}
       />
 
-      <main className="live-content viewer-content">
-        {/* Live Broadcast Status Banner */}
-        <div className="viewer-live-banner">
-          <div className="live-broadcast-pill">
-            <span className="live-pulse-dot" />
-            <span>LIVE SPECTATOR MODE</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span className="sw-micro" style={{ color: cloudError ? 'var(--seam)' : 'var(--win)' }}>
+          {cloudError ? 'Stream offline' : 'Live spectator'}
+        </span>
+        <span className="sw-caption tabular-nums">
+          Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+        </span>
+      </div>
+
+      {cloudError && (
+        <div
+          role="status"
+          style={{
+            padding: '10px 14px',
+            borderRadius: '14px',
+            border: '1.5px solid var(--seam)',
+            color: 'var(--seam)',
+            fontSize: '12px',
+            fontWeight: 600,
+          }}
+        >
+          {cloudError}
+        </div>
+      )}
+
+      {/* Navy Hero Scoreboard */}
+      <HeroCard className="sw-stack" style={{ gap: '12px' }}>
+        <span className="sw-micro" style={{ color: 'var(--nv-muted)' }}>
+          {snapshot.inningsNumber === 1 ? `${battingTeam} · 1st innings` : `${battingTeam} · chase`}
+          {snapshot.venue ? ` · ${snapshot.venue}` : ''}
+        </span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+          <FlipDigits
+            value={`${score.runs}/${score.wickets}`}
+            ariaLabel={`${score.runs} for ${score.wickets}`}
+          />
+          <div style={{ textAlign: 'right' }}>
+            <span className="sw-display tabular-nums" style={{ fontSize: '26px', color: 'var(--nv-text)', display: 'block' }}>
+              {crrOrRrrLabel} {crrOrRrrValue}
+            </span>
+            <span className="sw-caption tabular-nums" style={{ color: 'var(--nv-muted)' }}>
+              {overNumber}.{ballNumber} / {overs} ov
+            </span>
           </div>
-          <span className="viewer-last-time">
-            Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+        </div>
+
+        {score.freeHit && (
+          <span
+            className="sw-micro"
+            style={{
+              alignSelf: 'flex-start',
+              padding: '4px 10px',
+              borderRadius: '999px',
+              background: 'var(--ochre)',
+              color: 'var(--ochre-ink)',
+            }}
+          >
+            Free hit
+          </span>
+        )}
+
+        {snapshot.target && !score.inningsComplete && (
+          <span className="sw-caption tabular-nums" style={{ color: 'var(--ochre)' }}>
+            Need {Math.max(0, snapshot.target - score.runs)} runs from {Math.max(0, overs * 6 - score.balls)} balls
+          </span>
+        )}
+        {score.inningsComplete && (
+          <span className="sw-caption" style={{ color: 'var(--nv-muted)' }}>
+            Innings complete
+          </span>
+        )}
+      </HeroCard>
+
+      {/* Batters */}
+      <Card className="sw-stack" style={{ gap: '8px' }}>
+        <span className="sw-micro" style={{ color: 'var(--muted)' }}>At the crease</span>
+        {[score.striker, score.nonStriker?.name ? score.nonStriker : null]
+          .filter(Boolean)
+          .map((batter, idx) => (
+            <div
+              key={`${batter!.name}-${idx}`}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+                paddingTop: idx > 0 ? '8px' : 0,
+                borderTop: idx > 0 ? '1px solid var(--line)' : 'none',
+              }}
+            >
+              <div>
+                <strong style={{ fontSize: '15px' }}>
+                  {batter!.name}{idx === 0 ? ' *' : ''}
+                </strong>
+                <span className="sw-caption" style={{ display: 'block' }}>
+                  {batter!.fours}×4 · {batter!.sixes}×6 · SR{' '}
+                  {batter!.balls ? ((batter!.runs / batter!.balls) * 100).toFixed(0) : '0'}
+                </span>
+              </div>
+              <span className="sw-display tabular-nums" style={{ fontSize: '24px' }}>
+                {batter!.runs} <small style={{ fontSize: '13px', fontFamily: 'var(--font-body)', color: 'var(--muted)' }}>({batter!.balls})</small>
+              </span>
+            </div>
+          ))}
+      </Card>
+
+      {/* Bowler & This Over */}
+      <Card className="sw-stack" style={{ gap: '10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <div>
+            <span className="sw-micro" style={{ color: 'var(--muted)', display: 'block' }}>Bowler</span>
+            <strong style={{ fontSize: '15px' }}>{score.bowler.name}</strong>
+          </div>
+          <span className="sw-display tabular-nums" style={{ fontSize: '22px' }}>
+            {score.bowler.wickets ?? 0}/{score.bowler.runs ?? 0}{' '}
+            <small style={{ fontSize: '12px', fontFamily: 'var(--font-body)', color: 'var(--muted)' }}>
+              ({Math.floor((score.bowler.balls ?? 0) / 6)}.{(score.bowler.balls ?? 0) % 6} ov)
+            </small>
           </span>
         </div>
 
-        {/* Hero Scorecard */}
-        <section className="score-card viewer-score-card">
-          <div>
-            <span className="eyebrow">
-              {snapshot.inningsNumber === 1
-                ? `${battingTeam}, 1st innings`
-                : `${battingTeam}, chase`}
-              {snapshot.venue ? ` · ${snapshot.venue}` : ''}
-            </span>
-            <strong className="score">
-              {score.runs} - {score.wickets}
-            </strong>
-            <span className="score-muted">
-              ({overNumber}.{ballNumber}/{overs} ov)
-            </span>
-            {score.freeHit && <span className="free-hit-status">Free hit</span>}
-            {snapshot.target && !score.inningsComplete && (
-              <span className="target-status">
-                Need {Math.max(0, snapshot.target - score.runs)} runs from {Math.max(0, overs * 6 - score.balls)} balls
-              </span>
-            )}
-            {score.inningsComplete && (
-              <span className="innings-status">Innings complete</span>
-            )}
-          </div>
-          <div className="crr">
-            <span>{snapshot.target && !score.inningsComplete ? 'RRR' : 'CRR'}</span>
-            <strong>
-              {snapshot.target && !score.inningsComplete && score.balls < overs * 6
-                ? (
-                    Math.max(0, snapshot.target - score.runs) /
-                    ((overs * 6 - score.balls) / 6)
-                  ).toFixed(2)
-                : score.balls
-                  ? (score.runs / (score.balls / 6)).toFixed(2)
-                  : '0.00'}
-            </strong>
-          </div>
-        </section>
-
-        {/* Live Batters at the Crease */}
-        <section className="batting-card">
-          <div className="table-head">
-            <span>Batsman</span>
-            <span>R</span>
-            <span>B</span>
-            <span>4s</span>
-            <span>6s</span>
-            <span>SR</span>
-          </div>
-          <PlayerRow player={score.striker} active />
-          {score.nonStriker?.name && <PlayerRow player={score.nonStriker} />}
-        </section>
-
-        {/* Live Bowler Figures */}
-        <section className="bowler-card">
-          <div className="table-head">
-            <span>Bowler</span>
-            <span>O</span>
-            <span>M</span>
-            <span>R</span>
-            <span>W</span>
-            <span>ER</span>
-          </div>
-          <div className="player-row">
-            <span>{score.bowler.name}</span>
-            <span>
-              {Math.floor((score.bowler.balls ?? 0) / 6)}.{(score.bowler.balls ?? 0) % 6}
-            </span>
-            <span>{score.bowler.maidens ?? 0}</span>
-            <span>{score.bowler.runs ?? 0}</span>
-            <span>{score.bowler.wickets ?? 0}</span>
-            <span>
-              {(score.bowler.balls ?? 0) > 0
-                ? ((score.bowler.runs ?? 0) / ((score.bowler.balls ?? 0) / 6)).toFixed(1)
-                : '0.0'}
-            </span>
-          </div>
-        </section>
-
-        {/* Current Over Deliveries Ticker */}
-        <section className="over-card">
-          <span>This over:</span>
-          <div className="over-balls">
-            {score.currentOver?.length ? (
-              score.currentOver.map((delivery, index) => (
-                <i
-                  key={`${delivery.label}-${index}`}
-                  className={delivery.legal ? 'filled' : 'extra-ball'}
-                >
-                  {delivery.label}
-                </i>
-              ))
-            ) : (
-              <em>No deliveries in this over yet</em>
-            )}
-          </div>
-        </section>
-
-        {/* Visual Analytics: Wagon Wheel & Pitch Heatmap */}
-        <InningsCharts
-          firstInningsScore={snapshot.firstInningsScore || score}
-          secondInningsScore={snapshot.firstInningsScore ? score : null}
-          firstTeam={snapshot.teamOne}
-          secondTeam={snapshot.teamTwo}
-        />
-
-        {/* Spectator Controls */}
-        <div className="viewer-actions-row">
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => setShowImportDialog(true)}
-          >
-            <Icon name="link" size={16} />
-            Paste Latest Live Link
-          </button>
-          <button
-            type="button"
-            className="primary-button"
-            onClick={onExit}
-          >
-            Open Full Scorer App
-          </button>
-        </div>
-
-        {/* Import Link Modal */}
-        {showImportDialog && (
-          <div className="settings-backdrop" role="dialog" aria-modal="true">
-            <div className="settings-modal">
-              <div className="shot-tracker-header">
-                <div>
-                  <span className="section-kicker">Update Stream</span>
-                  <h3>Paste Live Link</h3>
-                </div>
-                <button
-                  type="button"
-                  className="close-btn"
-                  onClick={() => setShowImportDialog(false)}
-                >
-                  ✕
-                </button>
-              </div>
-              <p className="live-share-sub">
-                If the scorer shared an updated link via WhatsApp or chat, paste it here:
-              </p>
-              <input
-                type="text"
-                placeholder="https://...#live=..."
-                value={importInput}
-                onChange={(e) => setImportInput(e.target.value)}
-                className="live-url-input full-width"
+        <BallPipRow ariaLabel="Current over">
+          {score.currentOver?.length ? (
+            score.currentOver.map((delivery, index) => (
+              <BallPip
+                key={`${delivery.label}-${index}`}
+                label={delivery.label}
+                state={pipStateForLabel(delivery.label, delivery.legal)}
               />
-              <div className="shot-tracker-actions">
-                <button
-                  type="button"
-                  className="primary-button wide-button"
-                  onClick={handleManualUpdate}
-                >
-                  Load Update ✓
-                </button>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => setShowImportDialog(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </main>
-    </div>
+            ))
+          ) : (
+            <span className="sw-caption">No deliveries in this over yet</span>
+          )}
+        </BallPipRow>
+      </Card>
+
+      <InningsCharts
+        firstInningsScore={snapshot.firstInningsScore || score}
+        secondInningsScore={snapshot.firstInningsScore ? score : null}
+        firstTeam={snapshot.teamOne}
+        secondTeam={snapshot.teamTwo}
+      />
+
+      <div className="sw-stack" style={{ gap: '8px' }}>
+        <PrimaryButton variant="secondary" onClick={() => setShowImportDialog(true)}>
+          Paste latest live link
+        </PrimaryButton>
+        <PrimaryButton variant="primary" onClick={onExit}>
+          Open full scorer app
+        </PrimaryButton>
+      </div>
+
+      <BottomSheet
+        open={showImportDialog}
+        onClose={() => setShowImportDialog(false)}
+        title="Paste live link"
+      >
+        <span className="sw-caption">
+          Paste an updated ScoreMate live match URL shared by the scorer:
+        </span>
+        <TextField
+          label="Live match URL"
+          placeholder="https://...#live=..."
+          value={importInput}
+          onChange={(e) => setImportInput(e.target.value)}
+        />
+        <div className="sw-stack" style={{ gap: '8px' }}>
+          <PrimaryButton variant="primary" onClick={handleManualUpdate}>
+            Load update
+          </PrimaryButton>
+          <PrimaryButton variant="ghost" onClick={() => setShowImportDialog(false)}>
+            Cancel
+          </PrimaryButton>
+        </div>
+      </BottomSheet>
+    </ScreenShell>
   )
 }
 

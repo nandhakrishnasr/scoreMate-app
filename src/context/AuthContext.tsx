@@ -66,6 +66,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
     }, 2500)
 
+    // Complete any pending web OAuth redirect sign-in (e.g., Google popup-blocked fallback)
+    void authService.completeRedirectSignIn().then((redirectUser) => {
+      if (redirectUser) {
+        setUser(redirectUser)
+        setStatus('authenticated')
+      }
+    }).catch((err) => {
+      setError(mapAuthError(err))
+    })
+
     // Persistent auth state observer across cold starts
     const unsubscribe = onAuthStateChanged(
       firebaseAuth,

@@ -10,6 +10,8 @@ import {
   formatOvers,
   formatEconomy,
 } from '../../services/posterService.ts'
+import { BottomSheet } from '../ui/Overlays.tsx'
+import { PrimaryButton, SegmentedControl, SelectField } from '../ui/index.tsx'
 
 export interface PosterModalProps {
   isOpen: boolean
@@ -223,121 +225,94 @@ export function PosterModal({
     }
   }
 
+  const tabOptions: { value: PosterType; label: string }[] = [
+    { value: 'player_of_match', label: 'Player of Match' },
+    { value: 'match_summary', label: 'Match Result' },
+    ...(milestoneCandidates.length > 0
+      ? [{ value: 'milestone' as const, label: `Milestones (${milestoneCandidates.length})` }]
+      : []),
+  ]
+
   return (
-    <div className="settings-backdrop poster-modal-backdrop" role="dialog" aria-modal="true">
-      <div className="settings-modal poster-modal-container">
-        {/* Header */}
-        <div className="settings-head">
-          <div className="poster-header-row">
-            <div>
-              <span className="section-kicker">ScoreMate Posters</span>
-              <h3>Social Media Cards</h3>
-            </div>
-            <button
-              type="button"
-              className="icon-button close-btn"
-              onClick={onClose}
-              aria-label="Close"
-            >
-              ✕
-            </button>
-          </div>
+    <BottomSheet open={isOpen} onClose={onClose} title="Match posters">
+      <div className="sw-stack-sm">
+        <SegmentedControl
+          value={activeTab}
+          onChange={setActiveTab}
+          options={tabOptions}
+          ariaLabel="Poster type"
+        />
 
-          {/* Tab Selector */}
-          <div className="poster-tab-bar" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'player_of_match'}
-              className={`poster-tab ${activeTab === 'player_of_match' ? 'active' : ''}`}
-              onClick={() => setActiveTab('player_of_match')}
-            >
-              🏆 Player of Match
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'match_summary'}
-              className={`poster-tab ${activeTab === 'match_summary' ? 'active' : ''}`}
-              onClick={() => setActiveTab('match_summary')}
-            >
-              ⚔️ Match Result
-            </button>
-            {milestoneCandidates.length > 0 && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'milestone'}
-                className={`poster-tab ${activeTab === 'milestone' ? 'active' : ''}`}
-                onClick={() => setActiveTab('milestone')}
-              >
-                ⭐ Milestones ({milestoneCandidates.length})
-              </button>
-            )}
-          </div>
+        {activeTab === 'milestone' && milestoneCandidates.length > 1 && (
+          <SelectField
+            id="milestone-select"
+            label="Select milestone"
+            value={String(selectedMilestoneIndex)}
+            onChange={(e) => setSelectedMilestoneIndex(Number(e.target.value))}
+          >
+            {milestoneCandidates.map((m, idx) => (
+              <option key={`${m.name}-${m.value}-${idx}`} value={idx}>
+                {m.name} · {m.title} ({m.value} {m.type})
+              </option>
+            ))}
+          </SelectField>
+        )}
 
-          {/* Sub-picker for milestones */}
-          {activeTab === 'milestone' && milestoneCandidates.length > 1 && (
-            <div className="poster-subpicker">
-              <label htmlFor="milestone-select" className="subpicker-label">Select Milestone:</label>
-              <select
-                id="milestone-select"
-                value={selectedMilestoneIndex}
-                onChange={(e) => setSelectedMilestoneIndex(Number(e.target.value))}
-                className="poster-select"
-              >
-                {milestoneCandidates.map((m, idx) => (
-                  <option key={`${m.name}-${m.value}-${idx}`} value={idx}>
-                    {m.name} · {m.title} ({m.value} {m.type})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-
-        {/* Live Preview Box */}
-        <div className="poster-preview-wrapper">
+        <div
+          style={{
+            borderRadius: 16,
+            overflow: 'hidden',
+            border: '1px solid var(--line)',
+            background: 'var(--navy)',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            minHeight: 220,
+          }}
+        >
           {currentPosterDataUrl ? (
             <img
               src={currentPosterDataUrl}
               alt="Match Poster Preview"
-              className="poster-preview-image"
+              style={{ width: '100%', height: 'auto', maxHeight: 360, objectFit: 'contain', display: 'block' }}
             />
           ) : (
-            <div className="poster-loading-placeholder">
-              <span>Generating high-res card...</span>
-            </div>
+            <span style={{ color: '#8FA0BA', fontSize: 13 }}>Generating high-res card…</span>
           )}
         </div>
 
-        {/* Share Feedback Toast */}
         {shareFeedback && (
-          <div className="poster-feedback-banner">
+          <div
+            role="status"
+            style={{
+              padding: '10px 14px',
+              borderRadius: 12,
+              background: 'var(--ochre)',
+              color: 'var(--ochre-ink)',
+              fontSize: 13,
+              fontWeight: 600,
+              textAlign: 'center',
+            }}
+          >
             {shareFeedback}
           </div>
         )}
 
-        {/* Actions */}
-        <div className="poster-modal-actions">
-          <button
-            type="button"
-            className="primary-button poster-share-btn"
-            onClick={handleShare}
+        <div className="sw-stack-xs">
+          <PrimaryButton
+            variant="primary"
+            fullWidth
+            onClick={() => void handleShare()}
             disabled={isSharing || !currentPosterDataUrl}
           >
-            {isSharing ? 'Preparing...' : 'Share / Download Poster 📤'}
-          </button>
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={onClose}
-          >
+            {isSharing ? 'Preparing…' : 'Share / Download Poster'}
+          </PrimaryButton>
+          <PrimaryButton variant="ghost" fullWidth onClick={onClose}>
             Close
-          </button>
+          </PrimaryButton>
         </div>
       </div>
-    </div>
+    </BottomSheet>
   )
 }
 

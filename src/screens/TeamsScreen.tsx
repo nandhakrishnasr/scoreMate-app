@@ -1,10 +1,31 @@
-import { useState, useRef, type ChangeEvent } from 'react'
-import Icon from '../components/Icon'
-import { Header } from '../components/common/Header'
+import { useMemo, useState, useRef, type ChangeEvent } from 'react'
 import { BottomNav } from '../components/common/BottomNav'
+import {
+  Avatar,
+  BallPip,
+  BallPipRow,
+  BottomSheet,
+  Card,
+  Chip,
+  ChipRow,
+  EmptyState,
+  FlipDigits,
+  HeroCard,
+  PageHeader,
+  PrimaryButton,
+  ScreenShell,
+  SearchField,
+  SelectField,
+  StatBar,
+  TextField,
+  type CardVariant,
+} from '../components/ui'
+import { useMatch } from '../context/MatchContext'
+import { useSeamTheme } from '../context/ThemeContext'
 import type { CompletedMatch, Screen, TeamStat } from '../types/match'
 import { loadTeamImages, saveTeamImages } from '../services/storageService'
 import { aggregateTeamStats, getInitials } from '../services/statsService'
+import { computeTournamentStandings, listCompetitions } from '../services/tournamentService'
 import { useTeamStats } from '../hooks/useDatabaseStats'
 import { filterTeams } from '../utils/search'
 import { TeamH2HComparison } from '../components/analytics/TeamH2HComparison'
@@ -15,17 +36,41 @@ export interface TeamsScreenProps {
   setScreen: (screen: Screen) => void
 }
 
+const TILE_CYCLE: readonly CardVariant[] = ['tint-blue', 'tint-sand', 'paper', 'paper']
+const TEAM_SWATCHES = ['#0F1B2D', '#D1273B', '#D9B26A', '#2E7D4F', '#2B4C7E', '#5B6478'] as const
+
+function getWinPct(team: TeamStat): number {
+  return Math.round((team.wins / Math.max(1, team.played)) * 100)
+}
+
 export function TeamsScreen({ matches, stats: propStats, setScreen }: TeamsScreenProps) {
+  const { state: matchState } = useMatch()
+  const { browsingSurface } = useSeamTheme()
   const dbStats = useTeamStats()
   const stats = propStats ?? dbStats
-  const teamStats = stats.length > 0 ? stats : aggregateTeamStats(matches)
+  const teamStats = useMemo(
+    () => (stats.length > 0 ? stats : aggregateTeamStats(matches)),
+    [stats, matches],
+  )
+
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null)
   const [selectedOpponent, setSelectedOpponent] = useState('')
-  const [teamHistoryIndex, setTeamHistoryIndex] = useState(0)
   const [teamImages, setTeamImages] = useState<Record<string, string>>(loadTeamImages())
   const [search, setSearch] = useState('')
+  const [activeTab, setActiveTab] = useState<'all' | 'top' | 'tournament'>('all')
+  const [selectedCompetition, setSelectedCompetition] = useState('ALL')
+  const [createTeamOpen, setCreateTeamOpen] = useState(false)
+  const [newTeamName, setNewTeamName] = useState('')
+  const [newTeamColor, setNewTeamColor] = useState<string>(TEAM_SWATCHES[0])
+
   const teamImageInput = useRef<HTMLInputElement | null>(null)
+  const competitions = useMemo(() => listCompetitions(matches), [matches])
+  const tournamentSummary = useMemo(
+    () => computeTournamentStandings(matches, selectedCompetition),
+    [matches, selectedCompetition],
+  )
   const selectedTeamStat = teamStats.find((team) => team.name === selectedTeam) ?? null
+
   const opponents = selectedTeam
     ? Array.from(
         new Set(
@@ -35,31 +80,26 @@ export function TeamsScreen({ matches, stats: propStats, setScreen }: TeamsScree
         ),
       ).sort()
     : []
-  const selectedMatches = matches
-    .filter(
-      (match) =>
-        (match.teamOne === selectedTeam || match.teamTwo === selectedTeam) &&
-        (!selectedOpponent ||
-          match.teamOne === selectedOpponent ||
-          match.teamTwo === selectedOpponent),
-    )
-    .sort((a, b) => {
-      const timeA = Date.parse(a.savedAt)
-      const timeB = Date.parse(b.savedAt)
-      return (Number.isNaN(timeB) ? 0 : timeB) - (Number.isNaN(timeA) ? 0 : timeA)
-    })
-  const selectedMatch = selectedMatches[teamHistoryIndex] ?? selectedMatches[0] ?? null
-  const filteredTeams = filterTeams(teamStats, search)
 
-  const showHistoryCarousel = selectedMatches.length > 1
-  const goTeamHistoryPrev = () => {
-    if (selectedMatches.length <= 1) return
-    setTeamHistoryIndex((index) => (index === 0 ? selectedMatches.length - 1 : index - 1))
-  }
-  const goTeamHistoryNext = () => {
-    if (selectedMatches.length <= 1) return
-    setTeamHistoryIndex((index) => (index + 1) % selectedMatches.length)
-  }
+  const teamMatches = matches
+    .filter((match) => match.teamOne === selectedTeam || match.teamTwo === selectedTeam)
+    .sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt))
+
+  const selectedMatches = teamMatches.filter(
+    (match) =>
+      !selectedOpponent ||
+      match.teamOne === selectedOpponent ||
+      match.teamTwo === selectedOpponent,
+  )
+
+  const baseFiltered = filterTeams(teamStats, search)
+  const orderedTeams =
+    activeTab === 'top'
+      ? [...baseFiltered].sort((a, b) => getWinPct(b) - getWinPct(a) || b.wins - a.wins)
+      : [...baseFiltered].sort((a, b) => b.played - a.played || b.wins - a.wins)
+
+  const heroTeam = orderedTeams[0] ?? null
+  const gridTeams = orderedTeams.slice(1)
 
   function handleTeamImageUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -74,213 +114,421 @@ export function TeamsScreen({ matches, stats: propStats, setScreen }: TeamsScree
     reader.readAsDataURL(file)
   }
 
+  /* ------------------------------------------------------------------------ */
+  /* S6: TEAM DETAIL (no BottomNav)                                           */
+  /* ------------------------------------------------------------------------ */
+  if (selectedTeamStat) {
+    const lastFive = teamMatches.slice(0, 5)
+    const h2hWins = selectedMatches.filter((m) => m.result.winner === selectedTeamStat.name).length
+    const h2hPct = selectedMatches.length
+      ? Math.round((h2hWins / selectedMatches.length) * 100)
+      : 0
+
+    return (
+      <ScreenShell surface={browsingSurface} focus>
+        <PageHeader
+          title={selectedTeamStat.name}
+          onBack={() => setSelectedTeam(null)}
+          right={
+            <Chip onClick={() => teamImageInput.current?.click()}>Edit</Chip>
+          }
+        />
+        <input
+          ref={teamImageInput}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={handleTeamImageUpload}
+        />
+
+        <HeroCard className="sw-stack" style={{ gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Avatar
+                size="lg"
+                tone="ochre"
+                initials={getInitials(selectedTeamStat.name)}
+                src={teamImages[selectedTeamStat.name]}
+                alt={selectedTeamStat.name}
+              />
+              <div>
+                <div className="sw-display" style={{ fontSize: '42px', color: 'var(--seam-bright)' }}>
+                  {getWinPct(selectedTeamStat)}%
+                </div>
+                <span className="sw-caption">{selectedTeamStat.played} played</span>
+              </div>
+            </div>
+            <FlipDigits
+              size="sm"
+              value={`${selectedTeamStat.wins}-${selectedTeamStat.losses}-${selectedTeamStat.draws}`}
+              ariaLabel={`${selectedTeamStat.wins} wins, ${selectedTeamStat.losses} losses, ${selectedTeamStat.draws} draws`}
+            />
+          </div>
+
+          {lastFive.length > 0 && (
+            <div className="sw-stack" style={{ gap: '6px' }}>
+              <span className="sw-micro" style={{ color: 'var(--nv-muted)' }}>
+                RECENT FORM
+              </span>
+              <BallPipRow ariaLabel="Last 5 match results">
+                {lastFive.map((m) => {
+                  const won = m.result.winner === selectedTeamStat.name
+                  const draw = m.result.winner === 'Match Drawn' || m.result.winner === 'Match Tied'
+                  return (
+                    <BallPip
+                      key={m.id}
+                      label={draw ? 'D' : won ? 'W' : 'L'}
+                      state={draw ? 'extra' : won ? 'win-outline' : 'loss-outline'}
+                    />
+                  )
+                })}
+              </BallPipRow>
+            </div>
+          )}
+        </HeroCard>
+
+        <Card className="sw-stack" style={{ gap: '10px' }}>
+          <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+            HEAD TO HEAD
+          </span>
+          <SelectField
+            aria-label="Filter opponent"
+            value={selectedOpponent}
+            onChange={(e) => setSelectedOpponent(e.target.value)}
+          >
+            <option value="">All opponents ({teamMatches.length})</option>
+            {opponents.map((opp) => (
+              <option key={opp} value={opp}>
+                {opp}
+              </option>
+            ))}
+          </SelectField>
+
+          {selectedMatches.length > 0 && (
+            <div className="sw-stack" style={{ gap: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 600 }}>
+                <span>{selectedTeamStat.name}: {h2hWins}W</span>
+                <span>{selectedMatches.length} meetings</span>
+              </div>
+              <StatBar percent={h2hPct} ariaLabel="Head to head win rate" />
+            </div>
+          )}
+
+          {selectedOpponent && (
+            <TeamH2HComparison
+              teamA={selectedTeamStat.name}
+              teamB={selectedOpponent}
+              matches={matches}
+            />
+          )}
+
+          <div className="sw-stack" style={{ gap: '8px' }}>
+            {selectedMatches.slice(0, 5).map((m) => (
+              <div
+                key={m.id}
+                style={{
+                  padding: '10px 0',
+                  borderBottom: '1px solid var(--surface-line)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                }}
+              >
+                <div>
+                  <strong style={{ fontSize: '14px', display: 'block' }}>
+                    {m.teamOne} v {m.teamTwo}
+                  </strong>
+                  <span className="sw-caption">{m.result.margin || m.result.winner}</span>
+                </div>
+                <span className="sw-caption tabular-nums">
+                  {new Date(m.savedAt).toLocaleDateString()}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <PrimaryButton
+          variant="primary"
+          onClick={() => {
+            matchState.setTeamOne(selectedTeamStat.name)
+            setScreen('setup')
+          }}
+        >
+          Start match with this team
+        </PrimaryButton>
+      </ScreenShell>
+    )
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* S5: TEAMS LIST & POINTS TABLE                                            */
+  /* ------------------------------------------------------------------------ */
   return (
-    <div className="app-shell teams-screen">
-      <Header title="Teams" onBack={() => setScreen('setup')} />
-      <main className="history-content">
-        <div className="search-bar">
-          <Icon name="search" size={16} />
-          <input
-            type="search"
+    <ScreenShell surface={browsingSurface}>
+      <PageHeader
+        title="Teams"
+        right={<span className="sw-status-chip tabular-nums">{teamStats.length}</span>}
+      />
+
+      <ChipRow ariaLabel="Teams filter">
+        <Chip active={activeTab === 'all'} onClick={() => setActiveTab('all')}>
+          All
+        </Chip>
+        <Chip active={activeTab === 'top'} onClick={() => setActiveTab('top')}>
+          Top rated
+        </Chip>
+        <Chip active={activeTab === 'tournament'} onClick={() => setActiveTab('tournament')}>
+          Points &amp; NRR
+        </Chip>
+      </ChipRow>
+
+      {activeTab === 'tournament' ? (
+        <section className="sw-stack" aria-label="Tournament standings">
+          {competitions.length > 0 && (
+            <SelectField
+              aria-label="Filter by competition"
+              value={selectedCompetition}
+              onChange={(e) => setSelectedCompetition(e.target.value)}
+            >
+              <option value="ALL">All Matches ({matches.length})</option>
+              {competitions.map((comp) => (
+                <option key={comp} value={comp}>
+                  {comp}
+                </option>
+              ))}
+            </SelectField>
+          )}
+
+          {(tournamentSummary.orangeCap || tournamentSummary.purpleCap) && (
+            <div className="sw-grid-2">
+              <Card variant="tint-ochre" className="sw-stack" style={{ gap: '4px' }}>
+                <span className="sw-caption" style={{ color: 'var(--ochre-ink)' }}>
+                  Orange Cap
+                </span>
+                <strong className="sw-display" style={{ fontSize: '22px', color: 'var(--ochre-ink)' }}>
+                  {tournamentSummary.orangeCap?.name ?? '—'}
+                </strong>
+                <span style={{ fontSize: '12px', color: 'var(--ochre-ink)' }}>
+                  {tournamentSummary.orangeCap?.secondaryText ?? 'No runs yet'}
+                </span>
+              </Card>
+              <Card variant="tint-blue" className="sw-stack" style={{ gap: '4px' }}>
+                <span className="sw-caption" style={{ color: 'var(--navy)' }}>
+                  Purple Cap
+                </span>
+                <strong className="sw-display" style={{ fontSize: '22px', color: 'var(--navy)' }}>
+                  {tournamentSummary.purpleCap?.name ?? '—'}
+                </strong>
+                <span style={{ fontSize: '12px', color: 'var(--navy)' }}>
+                  {tournamentSummary.purpleCap?.secondaryText ?? 'No wickets yet'}
+                </span>
+              </Card>
+            </div>
+          )}
+
+          {tournamentSummary.standings.length === 0 ? (
+            <EmptyState
+              icon="trending-up"
+              title="No standings yet"
+              description="Complete a match to generate the Points Table and Net Run Rate."
+              actionLabel="Start a match"
+              onAction={() => setScreen('setup')}
+            />
+          ) : (
+            <div className="sw-table-wrap">
+              <table className="sw-table">
+                <thead>
+                  <tr>
+                    <th>Team</th>
+                    <th>P</th>
+                    <th>W</th>
+                    <th>L</th>
+                    <th>NR</th>
+                    <th>NRR</th>
+                    <th>Pts</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tournamentSummary.standings.map((row, idx) => (
+                    <tr key={row.name} className={idx === 0 ? 'is-ochre' : undefined}>
+                      <td>{row.name}</td>
+                      <td>{row.played}</td>
+                      <td>{row.wins}</td>
+                      <td>{row.losses}</td>
+                      <td>{row.ties}</td>
+                      <td>{row.nrr >= 0 ? `+${row.nrr.toFixed(3)}` : row.nrr.toFixed(3)}</td>
+                      <td><strong>{row.points}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
+          <SearchField
             placeholder="Search teams…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-        </div>
-        <section className="team-stats-grid">
-          {filteredTeams.length === 0 ? (
-            <section className="empty-state">
-              <div className="empty-icon">
-                <Icon name="users" size={32} />
-              </div>
-              <h2>{search ? 'No teams found' : 'No team records yet'}</h2>
-              <p>{search ? 'Try a different search term.' : 'Finished matches will appear here.'}</p>
-            </section>
+
+          {orderedTeams.length === 0 ? (
+            <EmptyState
+              icon="users"
+              title={search ? 'No teams found' : 'No team records yet'}
+              description={
+                search ? 'Try a different search term.' : 'Finished matches will appear here.'
+              }
+              actionLabel={search ? 'Clear search' : 'Start a match'}
+              onAction={() => (search ? setSearch('') : setScreen('setup'))}
+            />
           ) : (
-            filteredTeams.map((team) => (
-              <button
-                key={team.name}
-                className="team-stat-card"
-                onClick={() => {
-                  setSelectedTeam(team.name)
-                  setSelectedOpponent('')
-                  setTeamHistoryIndex(0)
-                }}
-              >
-                <div className="team-stat-head">
-                  <span>{team.name}</span>
-                  <small>{team.played} played</small>
-                </div>
-                <div className="team-stat-row">
-                  <b>{team.wins}</b>
-                  <span>
-                    <Icon name="trending-up" size={16} />
-                    Wins
-                  </span>
-                </div>
-                <div className="team-stat-row">
-                  <b>{team.losses}</b>
-                  <span>
-                    <Icon name="trending-down" size={16} />
-                    Losses
-                  </span>
-                </div>
-                <div className="team-stat-row">
-                  <b>{team.draws}</b>
-                  <span>
-                    <Icon name="minus" size={16} />
-                    Draws
-                  </span>
-                </div>
-                <div className="team-stat-row">
-                  <b>{team.played}</b>
-                  <span>
-                    <Icon name="calendar-check" size={16} />
-                    Played
-                  </span>
-                </div>
-              </button>
-            ))
-          )}
-        </section>
-        {selectedTeamStat && (
-          <div className="team-modal-backdrop" onClick={() => setSelectedTeam(null)}>
-            <section
-              className="team-stat-detail"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="team-stat-detail-head">
-                <span className="team-avatar-wrap">
-                  <span className="team-avatar large" aria-hidden="true">
-                    {teamImages[selectedTeamStat.name] ? (
-                      <img
-                        className="avatar-image"
-                        src={teamImages[selectedTeamStat.name]}
-                        alt=""
-                      />
-                    ) : (
-                      getInitials(selectedTeamStat.name)
-                    )}
-                  </span>
-                  <button
-                    className="avatar-edit-button"
-                    title="Upload team picture"
-                    onClick={() => teamImageInput.current?.click()}
-                  >
-                    <Icon name="pencil" label="Upload team picture" />
-                  </button>
-                  <input
-                    ref={teamImageInput}
-                    type="file"
-                    accept="image/*"
-                    className="avatar-file-input"
-                    onChange={handleTeamImageUpload}
-                  />
-                </span>
-                <div>
-                  <span className="section-kicker">Team profile</span>
-                  <h3>{selectedTeamStat.name}</h3>
-                </div>
-              </div>
-              <div className="team-stat-detail-grid">
-                <div>
-                  <span>Played</span>
-                  <b>{selectedTeamStat.played}</b>
-                </div>
-                <div>
-                  <span>Wins</span>
-                  <b>{selectedTeamStat.wins}</b>
-                </div>
-                <div>
-                  <span>Losses</span>
-                  <b>{selectedTeamStat.losses}</b>
-                </div>
-                <div>
-                  <span>Draws</span>
-                  <b>{selectedTeamStat.draws}</b>
-                </div>
-              </div>
-              <div className="head-to-head">
-                <span className="section-kicker">Head to head</span>
-                <select
-                  aria-label="Filter opponent"
-                  value={selectedOpponent}
-                  onChange={(event) => {
-                    setSelectedOpponent(event.target.value)
-                    setTeamHistoryIndex(0)
+            <section className="sw-stack" aria-label="Teams list">
+              {heroTeam && (
+                <button
+                  type="button"
+                  className="sw-hero-card sw-stack"
+                  style={{ textAlign: 'left', width: '100%', cursor: 'pointer', gap: '8px' }}
+                  onClick={() => {
+                    setSelectedTeam(heroTeam.name)
+                    setSelectedOpponent('')
                   }}
                 >
-                  <option value="">All opponents</option>
-                  {opponents.map((opponent) => (
-                    <option key={opponent} value={opponent}>
-                      {opponent}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {selectedOpponent && (
-                <TeamH2HComparison
-                  teamA={selectedTeamStat.name}
-                  teamB={selectedOpponent}
-                  matches={matches}
-                />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
+                    <span className="sw-display" style={{ fontSize: '26px', color: 'var(--nv-text)' }}>
+                      {heroTeam.name}
+                    </span>
+                    <span className="sw-caption tabular-nums">{heroTeam.played} played</span>
+                  </div>
+                  <span className="sw-display" style={{ fontSize: '52px', color: 'var(--seam-bright)' }}>
+                    {getWinPct(heroTeam)}%
+                  </span>
+                  <span className="sw-caption tabular-nums">
+                    {heroTeam.wins} W · {heroTeam.losses} L · {heroTeam.draws} D
+                  </span>
+                </button>
               )}
-              <div className="team-match-list">
-                <span className="section-kicker">
-                  {selectedOpponent
-                    ? `${selectedTeam} vs ${selectedOpponent}`
-                    : 'Match history'}
-                </span>
-                {selectedMatches.length === 0 ? (
-                  <p className="empty-copy">No matches found.</p>
-                ) : (
-                  <>
-                    {showHistoryCarousel && (
-                      <div className="team-carousel-controls">
-                        <button
-                          className="team-carousel-arrow"
-                          onClick={goTeamHistoryPrev}
+
+              {gridTeams.length > 0 && (
+                <div className="sw-grid-2">
+                  {gridTeams.map((team, idx) => {
+                    const variant = TILE_CYCLE[idx % TILE_CYCLE.length]
+                    return (
+                      <button
+                        key={team.name}
+                        type="button"
+                        className={`sw-card sw-card--${variant}`}
+                        style={{
+                          textAlign: 'left',
+                          width: '100%',
+                          minHeight: '132px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                        }}
+                        onClick={() => {
+                          setSelectedTeam(team.name)
+                          setSelectedOpponent('')
+                        }}
+                      >
+                        <strong
+                          style={{
+                            fontSize: '15px',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            maxWidth: '100%',
+                          }}
                         >
-                          ‹
-                        </button>
-                        <button
-                          className="team-carousel-arrow"
-                          onClick={goTeamHistoryNext}
-                        >
-                          ›
-                        </button>
-                      </div>
-                    )}
-                    {selectedMatch && (
-                      <section className="team-match-row" key={selectedMatch.id}>
-                        <span>{new Date(selectedMatch.savedAt).toLocaleString()}</span>
-                        <strong>
-                          {selectedMatch.teamOne} vs {selectedMatch.teamTwo}
+                          {team.name}
                         </strong>
-                        <em>
-                          {selectedMatch.result.winner === 'Match Drawn'
-                            ? 'Match Drawn'
-                            : `${selectedMatch.result.winner} won`}
-                        </em>
-                        <small>{selectedMatch.result.margin}</small>
-                      </section>
-                    )}
-                  </>
-                )}
-              </div>
-              <button
-                className="close-player-popup"
-                aria-label="Close"
-                onClick={() => setSelectedTeam(null)}
-              >
-                <Icon name="x" size={16} />
-              </button>
+                        <span className="sw-display" style={{ fontSize: '34px' }}>
+                          {getWinPct(team)}%
+                        </span>
+                        <span className="sw-caption tabular-nums">
+                          {team.wins} · {team.losses} · {team.played}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </section>
+          )}
+        </>
+      )}
+
+      {/* Floating + Team button above BottomNav */}
+      <button
+        type="button"
+        className="sw-btn sw-btn--ink sw-btn--small"
+        style={{
+          position: 'fixed',
+          right: 'max(18px, calc(50% - 197px))',
+          bottom: '94px',
+          zIndex: 35,
+          borderRadius: '999px',
+        }}
+        onClick={() => {
+          setNewTeamName('')
+          setCreateTeamOpen(true)
+        }}
+      >
+        + Team
+      </button>
+
+      {/* P2: Create Team BottomSheet */}
+      <BottomSheet
+        open={createTeamOpen}
+        onClose={() => setCreateTeamOpen(false)}
+        title="New team"
+      >
+        <TextField
+          label="Team name"
+          placeholder="e.g. Mumbai Strikers"
+          value={newTeamName}
+          onChange={(e) => setNewTeamName(e.target.value)}
+        />
+        <div className="sw-stack" style={{ gap: '6px' }}>
+          <span className="sw-caption">Team color</span>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            {TEAM_SWATCHES.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                aria-label={`Color ${hex}`}
+                onClick={() => setNewTeamColor(hex)}
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '50%',
+                  background: hex,
+                  border: newTeamColor === hex ? '3px solid var(--seam)' : '2px solid transparent',
+                  cursor: 'pointer',
+                }}
+              />
+            ))}
           </div>
-        )}
-      </main>
+        </div>
+        <PrimaryButton
+          variant="primary"
+          disabled={!newTeamName.trim()}
+          onClick={() => {
+            matchState.setTeamOne(newTeamName.trim())
+            setCreateTeamOpen(false)
+            setScreen('setup')
+          }}
+        >
+          Save &amp; start match
+        </PrimaryButton>
+      </BottomSheet>
+
       <BottomNav active="teams" setScreen={setScreen} />
-    </div>
+    </ScreenShell>
   )
 }
 

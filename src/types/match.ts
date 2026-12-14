@@ -1,5 +1,19 @@
 export type Player = { name: string; runs: number; balls: number; fours: number; sixes: number; out: boolean; dismissal?: string }
-export type SquadPlayer = { name: string; hand: 'Right' | 'Left'; image?: string }
+export type SquadPlayer = { name: string; hand: 'Right' | 'Left'; image?: string; isCommon?: boolean }
+
+export type MatchRules = {
+  reballWide: boolean
+  reballNoBall: boolean
+  freeHitEnabled: boolean
+  maxOversPerBowler: number
+}
+
+export const DEFAULT_MATCH_RULES: MatchRules = {
+  reballWide: true,
+  reballNoBall: true,
+  freeHitEnabled: true,
+  maxOversPerBowler: 0,
+}
 
 export type ExtrasBreakdown = {
   wides: number

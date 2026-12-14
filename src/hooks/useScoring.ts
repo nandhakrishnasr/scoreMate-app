@@ -4,6 +4,7 @@ import type {
   BatterStatusEvent,
   BowlerStats,
   DeliveryInput,
+  MatchRules,
   Player,
   ScoreState,
   SquadPlayer,
@@ -19,6 +20,7 @@ import {
   emptyPlayer,
   processBatterStatusEvent,
   processDelivery,
+  totalExtras,
 } from '../services/scoringEngine'
 
 type UseScoringOptions = {
@@ -27,7 +29,9 @@ type UseScoringOptions = {
   history: ScoreState[]
   setHistory: (update: ScoreState[] | ((current: ScoreState[]) => ScoreState[])) => void
   maxBalls: number
+  maxWickets?: number
   lastManBatting: boolean
+  matchRules?: MatchRules
   battingRoster: SquadPlayer[]
   inningsNumber: 1 | 2
   firstInningsScore: ScoreState | null
@@ -53,14 +57,16 @@ export function useScoring(options: UseScoringOptions) {
     const score = options.score
     if (!score || score.balls >= options.maxBalls || score.inningsComplete || nextBatterOpen || nextBowlerOpen) return
 
-    options.setHistory((items) => [...items, structuredClone(score)])
+    options.setHistory((items) => [...items.slice(-29), structuredClone(score)])
 
     const result = processDelivery(score, input, {
       maxBalls: options.maxBalls,
+      maxWickets: options.maxWickets,
       lastManBatting: options.lastManBatting,
       battingRoster: options.battingRoster,
       inningsNumber: options.inningsNumber,
       firstInningsScore: options.firstInningsScore,
+      rules: options.matchRules,
     })
 
     const updated = result.nextState
@@ -81,7 +87,7 @@ export function useScoring(options: UseScoringOptions) {
       ballInOver: (score.balls % 6) + 1,
       batterName: score.striker.name,
       bowlerName: score.bowler.name,
-      runs: input.completedRuns + input.batterRuns + (input.extras.wides || 0) + (input.extras.noBalls || 0),
+      runs: input.batterRuns + totalExtras(input.extras),
       batterRuns: input.batterRuns,
       isBoundary: input.batterRuns === 4 || input.batterRuns === 6,
       isWicket: Boolean(input.wicket),
@@ -150,7 +156,7 @@ export function useScoring(options: UseScoringOptions) {
         batterRuns: 0,
         extras: { wides: 1 + value, noBalls: 0, byes: 0, legByes: 0, penalty: 0 },
         completedRuns: value,
-        isLegal: false,
+        isLegal: options.matchRules?.reballWide === false,
         customLabel: label,
       }
     } else if (kind === 'noBall') {
@@ -158,7 +164,7 @@ export function useScoring(options: UseScoringOptions) {
         batterRuns: value,
         extras: { wides: 0, noBalls: 1, byes: 0, legByes: 0, penalty: 0 },
         completedRuns: value,
-        isLegal: false,
+        isLegal: options.matchRules?.reballNoBall === false,
         customLabel: label,
       }
     } else if (kind === 'bye') {
@@ -178,12 +184,17 @@ export function useScoring(options: UseScoringOptions) {
         customLabel: label,
       }
     } else if (kind === 'wicket') {
-      const dismissedRole = wicket?.dismissedBatter ?? 'striker'
+      const wicketType = wicket?.type ?? 'Bowled'
+      const isMankad = wicketType === 'Run Out (Mankaded)'
+      const isNonBallWicket = isMankad || wicketType === 'Retired Out'
+      const dismissedRole = isMankad
+        ? 'nonStriker'
+        : wicket?.dismissedBatter ?? 'striker'
       const dismissedName =
         dismissedRole === 'nonStriker' ? score.nonStriker.name : score.striker.name
       const runsCompleted = wicket?.runsCompleted ?? 0
       const wkt: WicketEvent = {
-        kind: wicket?.type ?? 'Bowled',
+        kind: wicketType,
         dismissedBatter: dismissedRole,
         dismissedPlayerName: dismissedName,
         helper: wicket?.helper,
@@ -193,7 +204,7 @@ export function useScoring(options: UseScoringOptions) {
         batterRuns: runsCompleted,
         extras: emptyExtras(),
         completedRuns: runsCompleted,
-        isLegal: true,
+        isLegal: !isNonBallWicket,
         wicket: wkt,
         customLabel: label,
       }
@@ -213,23 +224,29 @@ export function useScoring(options: UseScoringOptions) {
     if (!options.score || !name) return
     const current = options.score
 
+    // Resume existing stats if batter is returning (e.g. from Retired Hurt)
+    const existing = current.battingStats.find((p) => p.name === name)
+    const incomingPlayer: Player = existing
+      ? { ...existing, out: false, dismissal: undefined }
+      : emptyPlayer(name)
+
     let nextStriker: Player
     let nextNonStriker: Player
 
     if (current.striker.name === 'Choose next batter' || !current.striker.name) {
-      nextStriker = emptyPlayer(name)
+      nextStriker = incomingPlayer
       nextNonStriker = current.nonStriker
     } else if (current.nonStriker.name === 'Choose next batter' || !current.nonStriker.name) {
       nextStriker = current.striker
-      nextNonStriker = emptyPlayer(name)
+      nextNonStriker = incomingPlayer
     } else {
-      nextStriker = emptyPlayer(name)
+      nextStriker = incomingPlayer
       nextNonStriker = current.nonStriker
     }
 
-    const nextBattingStats = current.battingStats.some((p) => p.name === name)
-      ? current.battingStats
-      : [...current.battingStats, emptyPlayer(name)]
+    const nextBattingStats = existing
+      ? current.battingStats.map((p) => (p.name === name ? incomingPlayer : p))
+      : [...current.battingStats, incomingPlayer]
 
     options.setScore({
       ...current,
@@ -276,6 +293,7 @@ export function useScoring(options: UseScoringOptions) {
       ...current,
       bowler: activeBowler,
       bowlerStats: nextBowlerStats,
+      wicketStreak: name === current.bowler.name ? current.wicketStreak : 0,
     })
     setNextBowlerOpen(false)
   }
@@ -301,7 +319,7 @@ export function useScoring(options: UseScoringOptions) {
     incomingPlayerName = 'Choose next batter',
   ) {
     if (!options.score || !playerName) return
-    options.setHistory((items) => [...items, structuredClone(options.score!)])
+    options.setHistory((items) => [...items.slice(-29), structuredClone(options.score!)])
     const nextState = processBatterStatusEvent(
       options.score,
       statusEvent,

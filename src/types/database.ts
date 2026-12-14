@@ -2,6 +2,7 @@ import type {
   ScoreState,
   CompletedMatch,
   MatchResult,
+  MatchRules,
   SquadPlayer,
   Screen,
   PlayerOfMatch,
@@ -43,6 +44,7 @@ export interface PersistedMatchRecord {
   overs: string
   teamSize: string
   lastManBatting: boolean
+  matchRules?: MatchRules
   venue: string
   competition: string
   tossCaller: 'host' | 'visitor' | null

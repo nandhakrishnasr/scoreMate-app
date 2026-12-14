@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScoreMate - Match Summary (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['"DM Serif Display"', 'serif'],
+          },
+        },
+      },
+    }
+  </script>
+  <style>
+    html, body { background: #e2e8f0; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="font-sans text-slate-900 antialiased flex justify-center min-h-screen py-0 sm:py-6">
+  <div class="w-[375px] max-w-full min-h-[840px] bg-[#f8fafc] relative flex flex-col overflow-x-hidden sm:rounded-[36px] sm:shadow-2xl sm:ring-1 sm:ring-slate-300/80">
+
+    <!-- Header -->
+    <header id="header" class="sticky top-0 z-20 bg-[#f8fafc]/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-slate-200/70">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <a href="ScoreMate - Scorecard (Mobile).html" aria-label="Back" class="w-9 h-9 rounded-full bg-white ring-1 ring-slate-200 shadow-sm flex items-center justify-center text-slate-700 hover:bg-slate-50 shrink-0">
+            <i class="fa-solid fa-arrow-left text-xs"></i>
+          </a>
+          <div class="min-w-0">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 truncate">
+              Sunday League · Pitch 2 · Final
+            </p>
+            <h1 class="text-[19px] font-bold tracking-tight text-slate-900 leading-tight truncate">
+              Match Summary
+            </h1>
+          </div>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 ring-1 ring-emerald-200 text-emerald-700 text-[11px] font-bold shrink-0">
+          <i class="fa-solid fa-trophy text-[10px]"></i>
+          RESULT
+        </span>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="content" class="flex-1 px-4 pt-4 pb-32 space-y-4">
+
+      <!-- Hero Result Banner -->
+      <section id="hero-result" class="rounded-3xl bg-gradient-to-br from-[#059669] to-[#064e3b] text-white p-5 shadow-md">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-[0.09em] text-emerald-200">
+            Full Time · Hawks XI Win
+          </span>
+          <i class="fa-solid fa-trophy text-emerald-200 text-sm"></i>
+        </div>
+
+        <h2 class="font-serif text-[34px] leading-tight mt-1.5">
+          Hawks XI won by 3 wickets
+        </h2>
+        <p class="text-xs text-emerald-100/90 mt-1">
+          Chased 62 with 4 balls remaining
+        </p>
+
+        <div class="mt-4 pt-3.5 border-t border-white/15 grid grid-cols-2 gap-3 tabular-nums">
+          <div class="rounded-2xl bg-white/10 p-3">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-200">Hawks XI</p>
+            <p class="font-serif text-3xl leading-none mt-1">64<span class="text-xl text-emerald-300">/3</span></p>
+            <p class="text-[11px] text-emerald-100/80 mt-1">7.2 overs</p>
+          </div>
+          <div class="rounded-2xl bg-white/10 p-3">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-200">Strikers CC</p>
+            <p class="font-serif text-3xl leading-none mt-1">61<span class="text-xl text-emerald-300">/5</span></p>
+            <p class="text-[11px] text-emerald-100/80 mt-1">8.0 overs</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Player of the Match Card -->
+      <section id="player-of-match" class="bg-white rounded-2xl p-4 shadow-sm ring-1 ring-slate-200/80">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            PLAYER OF THE MATCH
+          </h2>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-[#4f46e5] text-[10px] font-bold">
+            <i class="fa-solid fa-star text-[9px]"></i>
+            MVP
+          </span>
+        </div>
+
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-full bg-emerald-100 text-emerald-800 font-bold text-sm flex items-center justify-center shrink-0">
+              AM
+            </div>
+            <div class="min-w-0">
+              <p class="text-base font-bold text-slate-900 truncate">Arjun Mehta</p>
+              <p class="text-xs text-slate-500">Hawks XI · 3×4, 2×6 · SR 173</p>
+            </div>
+          </div>
+          <div class="text-right shrink-0 tabular-nums">
+            <span class="font-serif text-3xl text-slate-900 leading-none">38<span class="text-emerald-600">*</span></span>
+            <span class="block text-[11px] text-slate-400">22 balls</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Top Performers Card -->
+      <section id="top-performers" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/80 overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
+          <h2 class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            TOP PERFORMERS
+          </h2>
+          <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            KEY STATS
+          </span>
+        </div>
+
+        <div class="divide-y divide-slate-100">
+          <!-- Top Batter Opponent -->
+          <div class="px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
+                RD
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-slate-900 truncate">Rohit Das</p>
+                <p class="text-xs text-slate-500">Strikers CC · Batting</p>
+              </div>
+            </div>
+            <div class="text-right tabular-nums shrink-0">
+              <span class="font-serif text-xl text-slate-900 leading-none">28</span>
+              <span class="text-xs text-slate-400 ml-1">(18)</span>
+            </div>
+          </div>
+
+          <!-- Top Bowler Winner -->
+          <div class="px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                MR
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-slate-900 truncate">Manish Rao</p>
+                <p class="text-xs text-slate-500">Hawks XI · 2.0 ov · Econ 5.5</p>
+              </div>
+            </div>
+            <div class="text-right tabular-nums shrink-0">
+              <span class="font-serif text-xl text-[#dc2626] leading-none">2/11</span>
+            </div>
+          </div>
+
+          <!-- Top Bowler Opponent -->
+          <div class="px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
+                AV
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-slate-900 truncate">Aman Verma</p>
+                <p class="text-xs text-slate-500">Strikers CC · 2.0 ov · Econ 8.0</p>
+              </div>
+            </div>
+            <div class="text-right tabular-nums shrink-0">
+              <span class="font-serif text-xl text-[#dc2626] leading-none">2/16</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Match Highlights Strip -->
+      <section id="match-highlights" class="grid grid-cols-3 gap-2.5">
+        <div class="bg-white rounded-2xl p-3 shadow-sm ring-1 ring-slate-200/80 text-center">
+          <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Fours</p>
+          <p class="font-serif text-2xl text-[#059669] mt-0.5 tabular-nums">11</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3 shadow-sm ring-1 ring-slate-200/80 text-center">
+          <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Sixes</p>
+          <p class="font-serif text-2xl text-[#4f46e5] mt-0.5 tabular-nums">4</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3 shadow-sm ring-1 ring-slate-200/80 text-center">
+          <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Wickets</p>
+          <p class="font-serif text-2xl text-[#dc2626] mt-0.5 tabular-nums">8</p>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom Action Area -->
+    <footer id="footer" class="sticky bottom-0 z-20 bg-white/95 backdrop-blur-sm border-t border-slate-200/80 px-4 pt-3 pb-5 flex items-center gap-2.5">
+      <a href="ScoreMate - Scorecard (Mobile).html" class="h-12 px-4 rounded-2xl bg-slate-100 text-slate-800 font-semibold text-xs flex items-center justify-center gap-1.5 shrink-0">
+        <i class="fa-solid fa-table-list"></i>
+        Scorecard
+      </a>
+      <button type="button" class="flex-1 h-12 rounded-2xl bg-gradient-to-r from-[#059669] to-[#064e3b] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm hover:opacity-95">
+        <i class="fa-solid fa-share-nodes text-xs"></i>
+        Share Match Result
+      </button>
+    </footer>
+
+  </div>
+</body>
+</html>

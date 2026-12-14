@@ -17,6 +17,9 @@ import {
   RecaptchaVerifier,
   signInWithPhoneNumber,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  updateProfile,
 } from 'firebase/auth'
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication'
 import { firebaseAuth, isFirebaseConfigured } from './firebase'
@@ -68,6 +71,12 @@ export function mapAuthError(err: unknown): string {
       return 'This credential is already linked to another account.'
     case 'auth/popup-closed-by-user':
       return 'Sign-in window was closed before completing.'
+    case 'auth/popup-blocked':
+      return 'Popup was blocked by the browser. Please allow popups or try again.'
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized in Firebase Console (Authentication → Settings → Authorized domains).'
+    case 'auth/operation-not-allowed':
+      return 'This sign-in method is disabled in Firebase Console (Authentication → Sign-in method).'
     case 'auth/requires-recent-login':
       return 'Please re-authenticate and try again.'
     default:
@@ -100,7 +109,36 @@ export function setOfflineGuestActive(active: boolean): void {
   }
 }
 
+// Track web RecaptchaVerifier so repeat Send/Resend OTP calls never collide
+let activeRecaptchaVerifier: RecaptchaVerifier | null = null
+
+function clearRecaptchaVerifier(): void {
+  if (activeRecaptchaVerifier) {
+    try {
+      activeRecaptchaVerifier.clear()
+    } catch {
+      // ignore cleanup error
+    }
+    activeRecaptchaVerifier = null
+  }
+}
+
 export const authService = {
+  // Check for pending web OAuth redirect sign-in result
+  async completeRedirectSignIn(): Promise<AuthUser | null> {
+    if (Capacitor.isNativePlatform()) return null
+    try {
+      const result = await getRedirectResult(firebaseAuth)
+      if (result?.user) {
+        setOfflineGuestActive(false)
+        return formatFirebaseUser(result.user)
+      }
+      return null
+    } catch (err) {
+      console.warn('Redirect sign-in check warning:', err)
+      throw err
+    }
+  },
   // 1. Email & Password Sign In
   async signInWithEmail(email: string, pass: string): Promise<AuthUser> {
     setOfflineGuestActive(false)
@@ -132,10 +170,21 @@ export const authService = {
       const jsResult = await signInWithCredential(firebaseAuth, credential)
       return formatFirebaseUser(jsResult.user)!
     } else {
-      // Web / Dev mode fallback
+      // Web / Dev mode
       const provider = new GoogleAuthProvider()
-      const result = await signInWithPopup(firebaseAuth, provider)
-      return formatFirebaseUser(result.user)!
+      provider.setCustomParameters({ prompt: 'select_account' })
+      try {
+        const result = await signInWithPopup(firebaseAuth, provider)
+        return formatFirebaseUser(result.user)!
+      } catch (err) {
+        const code = (err as { code?: string }).code
+        if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
+          await signInWithRedirect(firebaseAuth, provider)
+          // Page is redirecting to Google — wait so UI doesn't falsely navigate as guest
+          return new Promise<AuthUser>(() => {})
+        }
+        throw err
+      }
     }
   },
 
@@ -207,25 +256,37 @@ export const authService = {
 
         FirebaseAuthentication.signInWithPhoneNumber({
           phoneNumber: cleanPhone,
+          skipNativeAuth: true,
         }).catch((err) => {
           cleanup()
           reject(err)
         })
       })
     } else {
-      // Web / Dev mode fallback with invisible or visible reCAPTCHA
+      // Web / Dev mode with clean RecaptchaVerifier lifecycle
       if (!recaptchaElementId) {
         throw new Error('reCAPTCHA container required for web phone authentication.')
+      }
+      clearRecaptchaVerifier()
+      const container = document.getElementById(recaptchaElementId)
+      if (container) {
+        container.innerHTML = ''
       }
       const appVerifier = new RecaptchaVerifier(firebaseAuth, recaptchaElementId, {
         size: 'invisible',
       })
-      const confirmationResult = await signInWithPhoneNumber(
-        firebaseAuth,
-        cleanPhone,
-        appVerifier
-      )
-      return { confirmationResult }
+      activeRecaptchaVerifier = appVerifier
+      try {
+        const confirmationResult = await signInWithPhoneNumber(
+          firebaseAuth,
+          cleanPhone,
+          appVerifier
+        )
+        return { confirmationResult }
+      } catch (err) {
+        clearRecaptchaVerifier()
+        throw err
+      }
     }
   },
 
@@ -238,46 +299,35 @@ export const authService = {
     const cleanCode = verificationCode.trim()
     if (Capacitor.isNativePlatform()) {
       if (!otpResult.verificationId) throw new Error('Missing verificationId.')
-      // Confirm on native side
-      await FirebaseAuthentication.confirmVerificationCode({
-        verificationId: otpResult.verificationId,
-        verificationCode: cleanCode,
-      })
-      // Bridge credential to Firebase JS SDK session (canonical session)
+      // Bridge credential directly to Firebase JS SDK (do not double-consume verificationId on native first)
       const credential = PhoneAuthProvider.credential(otpResult.verificationId, cleanCode)
       const jsResult = await signInWithCredential(firebaseAuth, credential)
       return formatFirebaseUser(jsResult.user)!
     } else {
       if (!otpResult.confirmationResult) throw new Error('Missing confirmationResult.')
       const result: UserCredential = await otpResult.confirmationResult.confirm(cleanCode)
+      clearRecaptchaVerifier()
       return formatFirebaseUser(result.user)!
     }
   },
 
-  // 7. Anonymous / Guest Sign-In
+  // 7. Anonymous / Guest Sign-In (instant offline guest, optional silent Firebase anonymous upgrade)
   async signInAsGuest(): Promise<AuthUser> {
-    // If Firebase is not configured or network request fails, enter offline guest mode gracefully
-    try {
-      if (!isFirebaseConfigured()) {
-        setOfflineGuestActive(true)
-        return formatFirebaseUser(null, true)!
-      }
-      setOfflineGuestActive(false)
-      const result = await signInAnonymously(firebaseAuth)
-      return formatFirebaseUser(result.user)!
-    } catch (err) {
-      // If offline or anonymous auth is restricted/disabled, activate local offline guest
-      const code = (err as { code?: string }).code
-      if (
-        code === 'auth/network-request-failed' ||
-        code === 'auth/admin-restricted-operation' ||
-        !navigator.onLine
-      ) {
-        setOfflineGuestActive(true)
-        return formatFirebaseUser(null, true)!
-      }
-      throw err
+    setOfflineGuestActive(true)
+    const guestUser = formatFirebaseUser(null, true)!
+
+    // Silently try Firebase Anonymous Auth in the background without blocking navigation
+    if (isFirebaseConfigured() && (typeof navigator === 'undefined' || navigator.onLine)) {
+      void signInAnonymously(firebaseAuth)
+        .then(() => {
+          setOfflineGuestActive(false)
+        })
+        .catch(() => {
+          // Stay in offline guest mode cleanly
+        })
     }
+
+    return guestUser
   },
 
   // 8. Password Reset Email
@@ -431,7 +481,6 @@ export const authService = {
       }
 
       try {
-        const { updateProfile } = await import('firebase/auth')
         await updateProfile(currentUser, updateData)
       } catch (authErr) {
         console.warn('Firebase Auth updateProfile non-fatal warning:', authErr)

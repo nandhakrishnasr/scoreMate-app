@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  deleteDoc as firebaseDeleteDoc,
   collection,
   getDocs,
   type Firestore,
@@ -35,6 +36,7 @@ export interface FirestoreAdapter {
   getDoc(path: string, ...pathSegments: string[]): Promise<unknown | null>
   setDoc(data: Record<string, unknown>, path: string, ...pathSegments: string[]): Promise<void>
   listDocs(path: string, ...pathSegments: string[]): Promise<unknown[]>
+  deleteDoc?(path: string, ...pathSegments: string[]): Promise<void>
 }
 
 // Default production Firestore adapter using modular Firebase JS SDK
@@ -52,6 +54,10 @@ const defaultAdapter: FirestoreAdapter = {
     const colRef = collection(firestoreDb, path, ...pathSegments)
     const snapshot = await getDocs(colRef)
     return snapshot.docs.map((d) => d.data())
+  },
+  async deleteDoc(path: string, ...pathSegments: string[]): Promise<void> {
+    const docRef = doc(firestoreDb, path, ...pathSegments)
+    await firebaseDeleteDoc(docRef)
   },
 }
 
@@ -106,6 +112,24 @@ export const firestoreService = {
       return list as PersistedMatchRecord[]
     } catch (err) {
       throw new FirestoreError('Failed to list matches from Firestore', 'LIST_MATCHES_FAILED', err)
+    }
+  },
+
+  async deleteMatch(uid: string, matchId: string): Promise<void> {
+    if (!uid || !matchId || !activeAdapter.deleteDoc) return
+    try {
+      await activeAdapter.deleteDoc('users', uid, 'matches', matchId)
+    } catch (err) {
+      throw new FirestoreError(`Failed to delete match ${matchId} from Firestore`, 'DELETE_MATCH_FAILED', err)
+    }
+  },
+
+  async deletePlayer(uid: string, playerId: string): Promise<void> {
+    if (!uid || !playerId || !activeAdapter.deleteDoc) return
+    try {
+      await activeAdapter.deleteDoc('users', uid, 'players', playerId)
+    } catch (err) {
+      throw new FirestoreError(`Failed to delete player ${playerId} from Firestore`, 'DELETE_PLAYER_FAILED', err)
     }
   },
 

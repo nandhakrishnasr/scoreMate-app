@@ -4,6 +4,7 @@ import type {
   DeliveryInput,
   ExtrasBreakdown,
   FallOfWicket,
+  MatchRules,
   Player,
   ScoreState,
   SquadPlayer,
@@ -17,6 +18,18 @@ export type ScoringEngineOptions = {
   battingRoster: SquadPlayer[]
   inningsNumber: 1 | 2
   firstInningsScore: ScoreState | null
+  rules?: Partial<MatchRules>
+  maxWickets?: number
+}
+
+export function hasBowlerReachedQuota(
+  score: ScoreState,
+  bowlerName: string,
+  maxOversPerBowler = 0,
+): boolean {
+  if (!maxOversPerBowler || maxOversPerBowler <= 0) return false
+  const stats = score.bowlerStats.find((b) => b.name === bowlerName)
+  return Boolean(stats && stats.balls >= maxOversPerBowler * 6)
 }
 
 export type ScoreTransitionResult = {
@@ -43,6 +56,17 @@ export function emptyExtras(): ExtrasBreakdown {
 
 export function totalExtras(extras: ExtrasBreakdown): number {
   return extras.wides + extras.noBalls + extras.byes + extras.legByes + extras.penalty
+}
+
+export function countMaidens(score: ScoreState, bowlerName: string): number {
+  return score.overHistory.filter(
+    (over) =>
+      over.bowler === bowlerName &&
+      over.deliveries.filter((delivery) => delivery.legal).length === 6 &&
+      over.deliveries.every(
+        (delivery) => (delivery.bowlerConcededRuns ?? delivery.runs) === 0,
+      ),
+  ).length
 }
 
 export function isBowlerWicket(kind: WicketType): boolean {
@@ -99,7 +123,7 @@ export function formatDismissal(wicket: WicketEvent, bowlerName: string): string
     case 'Stumped':
       return `st ${wicket.helper ?? 'keeper'} b ${bowlerName}`
     case 'LBW':
-      return 'lbw'
+      return `lbw b ${bowlerName}`
     case 'Hit Wicket':
       return `hit wicket b ${bowlerName}`
     case 'Run Out (Mankaded)':
@@ -168,7 +192,7 @@ export function processDelivery(
   // Update striker figures
   const nextStriker = { ...currentState.striker }
   const nextNonStriker = { ...currentState.nonStriker }
-  if (isLegal || input.batterRuns > 0) {
+  if (isLegal || (extras.noBalls ?? 0) > 0 || input.batterRuns > 0) {
     nextStriker.balls += 1
   }
   if (input.batterRuns > 0) {
@@ -229,9 +253,13 @@ export function processDelivery(
   const nextCurrentOver = [...currentState.currentOver, recordedDelivery]
 
   // Innings completion conditions
-  const wicketLimit = options.lastManBatting
+  const rosterWicketLimit = options.lastManBatting
     ? options.battingRoster.length
     : Math.max(1, options.battingRoster.length - 1)
+  const wicketLimit =
+    options.maxWickets && options.maxWickets > 0
+      ? Math.min(rosterWicketLimit, options.maxWickets)
+      : rosterWicketLimit
   const targetReached =
     options.inningsNumber === 2 && runsAfter >= (options.firstInningsScore?.runs ?? 0) + 1
   const allOut = wicketsAfter >= wicketLimit
@@ -365,9 +393,12 @@ export function processDelivery(
         batters: currentBatters as [string, string],
       }
 
-  // Free hit status
+  // Free hit status (respects Gully Rules freeHitEnabled toggle)
+  const freeHitEnabled = options.rules?.freeHitEnabled !== false
   let nextFreeHit: boolean
-  if (extras.noBalls > 0) {
+  if (!freeHitEnabled) {
+    nextFreeHit = false
+  } else if (extras.noBalls > 0) {
     nextFreeHit = true
   } else if (isLegal) {
     nextFreeHit = false
@@ -375,8 +406,11 @@ export function processDelivery(
     nextFreeHit = Boolean(currentState.freeHit)
   }
 
-  // Wicket streak
-  const nextWicketStreak = isTrueWicket
+  // Wicket streak (bowler wickets only, for hat-trick tracking)
+  const isBowlerDismissal = Boolean(
+    isTrueWicket && effectiveWicket && isBowlerWicket(effectiveWicket.kind),
+  )
+  const nextWicketStreak = isBowlerDismissal
     ? (currentState.wicketStreak ?? 0) + 1
     : isLegal
       ? 0
@@ -443,6 +477,7 @@ export function processDelivery(
     inningsComplete,
     battingStats: nextBattingStats,
     bowlerStats: nextBowlerStats,
+    ...(currentState.ballTracking ? { ballTracking: currentState.ballTracking } : {}),
   }
 
   return {
@@ -480,7 +515,11 @@ export function processBatterStatusEvent(
     const nextBattingStats = currentState.battingStats.map((p) =>
       p.name === playerName ? retiredPlayer : p,
     )
-    if (!nextBattingStats.some((p) => p.name === incomingPlayerName)) {
+    if (
+      incomingPlayerName &&
+      incomingPlayerName !== 'Choose next batter' &&
+      !nextBattingStats.some((p) => p.name === incomingPlayerName)
+    ) {
       nextBattingStats.push(replacement)
     }
 

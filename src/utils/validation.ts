@@ -128,7 +128,8 @@ export function validatePlayerName(
   rawName: string,
   currentSquad: SquadPlayer[],
   opposingSquad: SquadPlayer[],
-  editingIndex?: number
+  editingIndex?: number,
+  allowCommon = false
 ): { isValid: boolean; error: string; normalized: string } {
   const val = validateName(rawName, 'Player name')
   if (!val.isValid) {
@@ -149,15 +150,17 @@ export function validatePlayerName(
     }
   }
 
-  // 2. Check duplicate in opposing squad (match-scoped uniqueness)
-  const duplicateInOpposing = opposingSquad.some(
-    (p) => normalizeName(p.name).toLowerCase() === lower
-  )
-  if (duplicateInOpposing) {
-    return {
-      isValid: false,
-      error: 'A player with this name is already in the opposing team for this match.',
-      normalized: '',
+  // 2. Check duplicate in opposing squad (skipped when marked as a common player for odd-number matches)
+  if (!allowCommon) {
+    const duplicateInOpposing = opposingSquad.some(
+      (p) => normalizeName(p.name).toLowerCase() === lower
+    )
+    if (duplicateInOpposing) {
+      return {
+        isValid: false,
+        error: 'A player with this name is already in the opposing team for this match.',
+        normalized: '',
+      }
     }
   }
 
@@ -203,16 +206,16 @@ export function validateSquadsReady(
     }
   }
 
-  const homeNamesLower = new Set<string>()
+  const homeByLower = new Map<string, SquadPlayer>()
   for (const p of homePlayers) {
     const lower = normalizeName(p.name).toLowerCase()
-    if (homeNamesLower.has(lower)) {
+    if (homeByLower.has(lower)) {
       return {
         isValid: false,
         error: `Duplicate player name "${p.name}" found in ${teamOneName}.`,
       }
     }
-    homeNamesLower.add(lower)
+    homeByLower.set(lower, p)
   }
 
   const visitorNamesLower = new Set<string>()
@@ -224,7 +227,8 @@ export function validateSquadsReady(
         error: `Duplicate player name "${p.name}" found in ${teamTwoName}.`,
       }
     }
-    if (homeNamesLower.has(lower)) {
+    const matchingHome = homeByLower.get(lower)
+    if (matchingHome && !(p.isCommon && matchingHome.isCommon)) {
       return {
         isValid: false,
         error: `Player "${p.name}" is present in both teams for this match.`,

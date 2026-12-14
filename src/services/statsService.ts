@@ -1,5 +1,5 @@
 import type { CompletedMatch, PlayerStat } from '../types/match'
-import { countMaidens } from './exportService'
+import { countMaidens } from './scoringEngine'
 
 export type TeamStat = {
   name: string
@@ -35,7 +35,7 @@ export function aggregateTeamStats(matches: CompletedMatch[]): TeamStat[] {
     for (const team of teams) {
       const existing = records.get(team) ?? { name: team, played: 0, wins: 0, losses: 0, draws: 0 }
       existing.played += 1
-      if (match.result.winner === 'Match Drawn') existing.draws += 1
+      if (match.result.winner === 'Match Drawn' || match.result.winner === 'Match Tied') existing.draws += 1
       else if (match.result.winner === team) existing.wins += 1
       else existing.losses += 1
       records.set(team, existing)

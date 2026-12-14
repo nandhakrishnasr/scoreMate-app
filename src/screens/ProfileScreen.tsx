@@ -1,9 +1,24 @@
 import { useState, useEffect, useRef, type ChangeEvent } from 'react'
 import Icon from '../components/Icon'
 import { BottomNav } from '../components/common/BottomNav'
-import { Header } from '../components/common/Header'
+import {
+  Avatar,
+  Card,
+  Dialog,
+  HeroCard,
+  ListRow,
+  PageHeader,
+  PrimaryButton,
+  ScreenShell,
+  SegmentedControl,
+  StatusChip,
+  Toggle,
+} from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import { useMatch } from '../context/MatchContext'
+import { useSeamTheme, type SeamThemeMode } from '../context/ThemeContext'
 import { useSettings } from '../context/SettingsContext'
+import { aggregatePlayerStats } from '../services/statsService'
 import { AuthModal } from '../components/modals/AuthModal'
 import { RestoreConfirmModal } from '../components/modals/RestoreConfirmModal'
 import { googleDriveService } from '../services/googleDriveService'
@@ -68,6 +83,9 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
   const [showLinkModal, setShowLinkModal] = useState(false)
   const [collisionInfo, setCollisionInfo] = useState<string | null>(null)
   const [linkLoading, setLinkLoading] = useState(false)
+  const [syncViewOpen, setSyncViewOpen] = useState(false)
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false)
+  const { mode: themeMode, setMode: setThemeMode, browsingSurface } = useSeamTheme()
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const cameraInputRef = useRef<HTMLInputElement | null>(null)
@@ -371,290 +389,290 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
   const email = user?.email
   const phoneNumber = user?.phoneNumber
   const photoURL = user?.photoURL
+  const { state: matchState } = useMatch()
+  const completedMatches = matchState.completedMatches
+  const allPlayerStats = aggregatePlayerStats(completedMatches)
+  const totalRuns = allPlayerStats.reduce((sum, p) => sum + p.runs, 0)
+  const totalWickets = allPlayerStats.reduce((sum, p) => sum + p.wickets, 0)
+  const bestScore = allPlayerStats.reduce((max, p) => Math.max(max, p.best), 0)
+  const potmCount = completedMatches.filter((m) => Boolean(m.playerOfMatch)).length
+
+  const syncStatus: 'synced' | 'syncing' | 'offline' =
+    operation !== 'idle' ? 'syncing' : driveConnected ? 'synced' : 'offline'
+
+  /* ------------------------------------------------------------------------ */
+  /* S12: SYNC & BACKUP SUB-SCREEN (no BottomNav)                             */
+  /* ------------------------------------------------------------------------ */
+  if (syncViewOpen) {
+    return (
+      <ScreenShell surface={browsingSurface} focus>
+        <PageHeader title="Sync" onBack={() => setSyncViewOpen(false)} />
+
+        {!driveConnected && (
+          <Card variant="tint-ochre" style={{ padding: '12px 16px' }}>
+            <strong style={{ fontSize: '13px', color: 'var(--ochre-ink)' }}>
+              Offline: local changes are saved on this device and will sync once connected.
+            </strong>
+          </Card>
+        )}
+
+        <Card className="sw-stack" style={{ gap: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <StatusChip
+              status={syncStatus}
+              label={driveConnected ? 'Connected' : 'Not connected'}
+            />
+            <span className="sw-caption">
+              {driveConnected ? formatLastBackupTime(lastBackupAt) : 'Never synced'}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <strong style={{ fontSize: '14px', display: 'block' }}>Auto sync</strong>
+              <span className="sw-caption">Automatic 7-day Google Drive backup</span>
+            </div>
+            <Toggle
+              checked={autoBackupEnabled}
+              disabled={isBusy}
+              ariaLabel="Toggle automatic backup"
+              onChange={(checked) =>
+                void handleAutoBackupToggle({
+                  target: { checked },
+                } as ChangeEvent<HTMLInputElement>)
+              }
+            />
+          </div>
+
+          {!driveConnected ? (
+            <PrimaryButton
+              variant="primary"
+              disabled={isBusy}
+              onClick={handleConnectDrive}
+            >
+              {operation === 'connecting' ? 'Connecting…' : 'Connect Google Drive'}
+            </PrimaryButton>
+          ) : (
+            <div className="sw-stack" style={{ gap: '8px' }}>
+              <PrimaryButton
+                variant="primary"
+                disabled={isBusy}
+                onClick={handleDriveBackup}
+              >
+                {operation === 'backing_up_drive' ? 'Backing up…' : 'Sync now'}
+              </PrimaryButton>
+              <PrimaryButton
+                variant="secondary"
+                disabled={isBusy}
+                onClick={handleDriveRestore}
+              >
+                {operation === 'downloading_drive' ? 'Downloading…' : 'Restore from backup'}
+              </PrimaryButton>
+              <PrimaryButton
+                variant="ghost"
+                size="small"
+                disabled={isBusy}
+                style={{ borderColor: 'var(--seam)', color: 'var(--seam)' }}
+                onClick={handleDriveDisconnect}
+              >
+                Disconnect Drive
+              </PrimaryButton>
+            </div>
+          )}
+        </Card>
+
+        {statusMessage && (
+          <Card style={{ padding: '12px 16px' }}>
+            <span style={{ fontSize: '13px', fontWeight: 600 }}>{statusMessage.text}</span>
+          </Card>
+        )}
+      </ScreenShell>
+    )
+  }
 
   return (
-    <div className="app-shell profile-shell">
-      <Header
-        title={
-          <>
-            <strong>User</strong> Profile
-          </>
-        }
-        hideBrand
+    <ScreenShell surface={browsingSurface}>
+      <PageHeader
+        title="Profile"
+        right={<StatusChip status={syncStatus} />}
       />
 
-      <main className="profile-content">
-        {/* ==================================================
-            1. PROFILE HERO SECTION
-            ================================================== */}
-        <section className="profile-hero-card">
-          <div className="profile-avatar-container">
-            <div className="profile-hero-avatar">
-              {photoURL ? (
-                <img src={photoURL} alt={displayName} className="profile-avatar-image" />
-              ) : isGuest ? (
-                <div className="profile-avatar-placeholder guest">
-                  <Icon name="user" size={44} />
-                </div>
-              ) : (
-                <div className="profile-avatar-placeholder initials">
-                  <span>{getInitials(displayName)}</span>
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              className="profile-avatar-edit-badge"
-              onClick={openEditModal}
-              aria-label="Edit profile photo"
-              title="Edit photo"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                <circle cx="12" cy="13" r="4" />
-              </svg>
-            </button>
-          </div>
-
-          <div className="profile-hero-meta">
-            <h2 className="profile-display-name">{displayName}</h2>
-            {email && <span className="profile-email">{email}</span>}
-            {phoneNumber && <span className="profile-phone">{phoneNumber}</span>}
-            <div className="profile-provider-badge">
-              <span className={`provider-indicator-dot ${isGuest ? 'guest' : 'auth'}`} />
-              <span>{providerLabel}</span>
-            </div>
-          </div>
-
-          <div className="profile-hero-actions">
-            <button
-              type="button"
-              className="primary-button edit-profile-btn"
-              onClick={openEditModal}
-              disabled={isBusy}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-              </svg>
-              Edit Profile
-            </button>
-
-            <button
-              type="button"
-              className="danger-outline-button"
-              onClick={handleSignOut}
-              disabled={isBusy}
-            >
-              Sign out
-            </button>
-
-            {isGuest && (
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => setShowLinkModal(true)}
-                disabled={isBusy || linkLoading}
-                style={{ width: '100%', maxWidth: '100%', marginTop: '4px' }}
-              >
-                Sign in / Create account
-              </button>
-            )}
-          </div>
-        </section>
-
-        {/* Status Message Banner */}
-        {statusMessage && (
-          <div className={`backup-feedback-banner ${statusMessage.type}`} style={{ margin: '14px 0' }}>
-            <span>{statusMessage.text}</span>
-            <button
-              type="button"
-              onClick={() => setStatusMessage(null)}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'currentColor',
-                cursor: 'pointer',
-                fontSize: '14px',
-                padding: '0 4px',
-              }}
-              aria-label="Dismiss message"
-            >
-              ×
-            </button>
-          </div>
-        )}
-
-        {/* ==================================================
-            2. ACCOUNT SECTION (For Guests to Upgrade)
-            ================================================== */}
-        {isGuest && (
-          <section className="profile-section">
-            <div className="section-label-row">
-              <span className="section-eyebrow">ACCOUNT</span>
-            </div>
-            <div className="account-upgrade-card">
-              <div className="upgrade-card-text">
-                <strong>Save your match data permanently</strong>
-                <p>Link your guest session to retain all statistics and matches across devices.</p>
-              </div>
-              <div className="upgrade-card-buttons">
-                <button
-                  type="button"
-                  className="primary-button"
-                  onClick={() => setShowLinkModal(true)}
-                  disabled={linkLoading || isBusy}
-                >
-                  Create Account
-                </button>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={handleLinkGoogle}
-                  disabled={linkLoading || isBusy}
-                >
-                  Link Google
-                </button>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={handleLinkApple}
-                  disabled={linkLoading || isBusy}
-                >
-                  Link Apple
-                </button>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* ==================================================
-            3. CLOUD & BACKUP SECTION (Google Drive)
-            ================================================== */}
-        <section className="profile-section">
-          <div className="section-label-row">
-            <span className="section-eyebrow">CLOUD & BACKUP</span>
-            {isBusy && (
-              <span className="busy-indicator">
-                {operation === 'connecting' && 'Connecting…'}
-                {operation === 'backing_up_drive' && 'Backing up…'}
-                {operation === 'downloading_drive' && 'Downloading…'}
-                {operation === 'restoring' && 'Restoring…'}
-              </span>
-            )}
-          </div>
-
-          <div className="backup-card">
-            <div className="backup-card-head">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
-                </svg>
-                <span className="backup-card-title">Google Drive</span>
-              </div>
-              <span className={`backup-status-badge ${driveConnected ? 'connected' : 'disconnected'}`}>
-                {driveConnected ? 'Connected' : 'Not Connected'}
-              </span>
-            </div>
-
-            <p className="backup-card-desc">
-              {driveConnected
-                ? `Last backup: ${formatLastBackupTime(lastBackupAt)}`
-                : 'Not connected. Connect Google Drive to securely back up match data across devices.'}
-            </p>
-
-            <div className="backup-button-row">
-              {!driveConnected ? (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={handleConnectDrive}
-                  disabled={isBusy}
-                  style={{ flex: 1 }}
-                >
-                  <Icon name="download-cloud" />
-                  {operation === 'connecting' ? 'Connecting…' : 'Connect Google Drive'}
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={handleDriveBackup}
-                    disabled={isBusy}
-                    style={{ flex: 1 }}
-                  >
-                    <Icon name="download-cloud" />
-                    {operation === 'backing_up_drive' ? 'Backing up…' : 'Back Up Now'}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={handleDriveRestore}
-                    disabled={isBusy}
-                    style={{ flex: 1 }}
-                  >
-                    <Icon name="upload-cloud" />
-                    {operation === 'downloading_drive' ? 'Downloading…' : 'Restore Backup'}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-button disconnect-btn"
-                    onClick={handleDriveDisconnect}
-                    disabled={isBusy}
-                    title="Disconnect Google Drive authorization"
-                  >
-                    Disconnect
-                  </button>
-                </>
-              )}
-            </div>
-
-            {/* Automatic Backup Switch */}
-            <div className="auto-backup-toggle-row">
-              <div>
-                <span className="auto-backup-title">Automatic backup</span>
-                <p className="auto-backup-subtitle">Periodically back up to Google Drive every 7 days</p>
-              </div>
-              <label className="switch-label">
-                <input
-                  type="checkbox"
-                  checked={autoBackupEnabled}
-                  onChange={handleAutoBackupToggle}
-                  disabled={isBusy}
-                  aria-label="Toggle automatic backup"
-                />
-                <span className="slider round" />
-              </label>
-            </div>
-          </div>
-        </section>
-
-        {/* ==================================================
-            4. APP SETTINGS ACCESS
-            ================================================== */}
-        <section className="profile-section">
+      {/* S11 Navy HeroCard */}
+      <HeroCard className="sw-stack" style={{ gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <button
             type="button"
-            className="app-settings-access-card"
-            onClick={openSettings}
-            aria-label="Open App Settings"
+            onClick={openEditModal}
+            aria-label="Edit profile"
+            style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}
           >
-            <div className="app-settings-left">
-              <div className="settings-icon-wrapper">
-                <Icon name="settings" size={20} />
-              </div>
-              <div>
-                <strong className="app-settings-title">App Settings</strong>
-                <span className="app-settings-desc">Theme, local data management, and about</span>
-              </div>
-            </div>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
+            <Avatar
+              size="lg"
+              tone="seam"
+              initials={getInitials(displayName)}
+              src={photoURL}
+              alt={displayName}
+            />
           </button>
-        </section>
-      </main>
+          <div className="sw-stack" style={{ gap: '3px', minWidth: 0 }}>
+            <strong
+              className="sw-display"
+              style={{
+                fontSize: '28px',
+                color: 'var(--nv-text)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {displayName}
+            </strong>
+            <span className="sw-caption">
+              {email || phoneNumber || providerLabel}
+            </span>
+          </div>
+        </div>
+
+        <div
+          className="sw-grid-3"
+          style={{ paddingTop: '12px', borderTop: '1px solid var(--nv-line)' }}
+        >
+          <div>
+            <span className="sw-display" style={{ fontSize: '28px', color: 'var(--nv-text)' }}>
+              {completedMatches.length}
+            </span>
+            <div className="sw-caption">Matches</div>
+          </div>
+          <div>
+            <span className="sw-display" style={{ fontSize: '28px', color: 'var(--nv-text)' }}>
+              {totalRuns}
+            </span>
+            <div className="sw-caption">Runs</div>
+          </div>
+          <div>
+            <span className="sw-display" style={{ fontSize: '28px', color: 'var(--nv-text)' }}>
+              {totalWickets}
+            </span>
+            <div className="sw-caption">Wickets</div>
+          </div>
+        </div>
+      </HeroCard>
+
+      {/* Two Tiles: ochre Best score, tint-blue Player of the Match */}
+      <div className="sw-grid-2">
+        <Card variant="tint-ochre" className="sw-stack" style={{ gap: '6px', minHeight: '104px', justifyContent: 'space-between' }}>
+          <span className="sw-caption" style={{ color: 'var(--ochre-ink)' }}>Best score</span>
+          <span className="sw-display" style={{ fontSize: '34px', color: 'var(--ochre-ink)' }}>
+            {bestScore}
+          </span>
+        </Card>
+        <Card variant="tint-blue" className="sw-stack" style={{ gap: '6px', minHeight: '104px', justifyContent: 'space-between' }}>
+          <span className="sw-caption" style={{ color: 'var(--navy)' }}>Player of the Match</span>
+          <span className="sw-display" style={{ fontSize: '34px', color: 'var(--navy)' }}>
+            {potmCount}
+          </span>
+        </Card>
+      </div>
+
+      {/* Theme Mode (Auto / Light / Floodlight) */}
+      <Card className="sw-stack" style={{ gap: '8px' }}>
+        <span className="sw-caption">Theme</span>
+        <SegmentedControl<SeamThemeMode>
+          ariaLabel="App surface theme"
+          value={themeMode}
+          onChange={setThemeMode}
+          options={[
+            { value: 'auto', label: 'Auto' },
+            { value: 'light', label: 'Cream' },
+            { value: 'floodlight', label: 'Floodlight' },
+          ]}
+        />
+      </Card>
+
+      {/* Settings List Card */}
+      <Card style={{ paddingTop: '4px', paddingBottom: '4px' }}>
+        <ListRow
+          title="Scoring rules"
+          caption={matchState.matchRules?.freeHitEnabled !== false ? 'Free hit on' : 'Custom'}
+          chevron
+          onClick={openSettings}
+        />
+        <ListRow
+          title="Sync & backup"
+          caption={driveConnected ? 'Google Drive connected' : 'Local only'}
+          chevron
+          onClick={() => setSyncViewOpen(true)}
+        />
+        <ListRow
+          title="Edit profile"
+          caption="Name and avatar"
+          chevron
+          onClick={openEditModal}
+        />
+        <ListRow
+          title="Export all scorecards"
+          caption="History & PDF exports"
+          chevron
+          onClick={() => setScreen('history')}
+        />
+        <ListRow
+          title="Sign out"
+          danger
+          onClick={() => setSignOutConfirmOpen(true)}
+        />
+      </Card>
+
+      {isGuest && (
+        <Card className="sw-stack" style={{ gap: '10px' }}>
+          <strong style={{ fontSize: '15px' }}>Link your guest account</strong>
+          <span className="sw-caption">
+            Keep match history and career stats synced across devices.
+          </span>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <PrimaryButton
+              variant="primary"
+              size="small"
+              fullWidth={false}
+              disabled={linkLoading || isBusy}
+              onClick={() => setShowLinkModal(true)}
+            >
+              Create account
+            </PrimaryButton>
+            <PrimaryButton
+              variant="ink"
+              size="small"
+              fullWidth={false}
+              disabled={linkLoading || isBusy}
+              onClick={handleLinkGoogle}
+            >
+              Link Google
+            </PrimaryButton>
+            <PrimaryButton
+              variant="ink"
+              size="small"
+              fullWidth={false}
+              disabled={linkLoading || isBusy}
+              onClick={handleLinkApple}
+            >
+              Link Apple
+            </PrimaryButton>
+          </div>
+        </Card>
+      )}
+
+      {/* D5: Sign Out Dialog */}
+      <Dialog
+        open={signOutConfirmOpen}
+        title="Sign out of ScoreMate?"
+        body="Your local matches remain saved on this device."
+        primaryLabel="Sign out"
+        destructive
+        onPrimary={() => {
+          setSignOutConfirmOpen(false)
+          void handleSignOut()
+        }}
+        onClose={() => setSignOutConfirmOpen(false)}
+      />
 
       {/* Hidden File / Camera Inputs */}
       <input
@@ -858,7 +876,7 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
 
       {/* Bottom Navigation */}
       <BottomNav active="profile" setScreen={setScreen} />
-    </div>
+    </ScreenShell>
   )
 }
 

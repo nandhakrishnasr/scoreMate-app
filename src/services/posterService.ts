@@ -95,7 +95,6 @@ export function extractMilestoneCandidates(match: {
   const firstBattingTeam = match.firstBattingHome ? match.teamOne : match.teamTwo
   const secondBattingTeam = match.firstBattingHome ? match.teamTwo : match.teamOne
 
-  // 1. Batting milestones in first innings
   for (const b of match.firstInningsScore?.battingStats ?? []) {
     if (b.runs >= 50) {
       candidates.push({
@@ -112,7 +111,6 @@ export function extractMilestoneCandidates(match: {
     }
   }
 
-  // 2. Bowling milestones in first innings (bowled by second batting team)
   for (const bw of match.firstInningsScore?.bowlerStats ?? []) {
     if (bw.wickets >= 3) {
       candidates.push({
@@ -128,7 +126,6 @@ export function extractMilestoneCandidates(match: {
     }
   }
 
-  // 3. Batting milestones in second innings
   for (const b of match.secondInningsScore?.battingStats ?? []) {
     if (b.runs >= 50) {
       candidates.push({
@@ -145,7 +142,6 @@ export function extractMilestoneCandidates(match: {
     }
   }
 
-  // 4. Bowling milestones in second innings (bowled by first batting team)
   for (const bw of match.secondInningsScore?.bowlerStats ?? []) {
     if (bw.wickets >= 3) {
       candidates.push({
@@ -167,7 +163,10 @@ export function extractMilestoneCandidates(match: {
 /**
  * Extracts top batters and bowlers from an innings.
  */
-export function extractTopPerformers(score: ScoreState | null, teamName: string): {
+export function extractTopPerformers(
+  score: ScoreState | null,
+  teamName: string,
+): {
   topBatters: TopPerformer[]
   topBowlers: TopPerformer[]
 } {
@@ -197,133 +196,260 @@ export function extractTopPerformers(score: ScoreState | null, teamName: string)
   return { topBatters: sortedBatters, topBowlers: sortedBowlers }
 }
 
-/**
- * Draws sleek rounded card container on canvas.
- */
-function drawCard(
+// =============================================================================
+// SEAM & WHITES EDITORIAL POSTER CANVAS PRIMITIVES
+// =============================================================================
+
+const FONT_DISPLAY = '"Barlow Condensed", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif'
+const FONT_SANS = '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif'
+
+const SW_NAVY = '#0F1B2D'
+const SW_NAVY_CARD = '#162540'
+const SW_NAVY_TRACK = '#26385A'
+const SW_NAVY_LINE = '#3A4C6B'
+const SW_CREAM = '#F6F1E7'
+const SW_MUTED = '#8FA0BA'
+
+interface PosterPalette {
+  accent: string
+  pillText: string
+  accentMuted: string
+  accentTint: string
+}
+
+const PALETTES: Record<'ochre' | 'seam' | 'cream', PosterPalette> = {
+  ochre: {
+    accent: '#D9B26A',
+    pillText: '#3A2E12',
+    accentMuted: 'rgba(217, 178, 106, 0.35)',
+    accentTint: 'rgba(217, 178, 106, 0.14)',
+  },
+  seam: {
+    accent: '#FF4D5E',
+    pillText: '#FFFFFF',
+    accentMuted: 'rgba(255, 77, 94, 0.35)',
+    accentTint: 'rgba(209, 39, 59, 0.16)',
+  },
+  cream: {
+    accent: '#F6F1E7',
+    pillText: '#0F1B2D',
+    accentMuted: 'rgba(246, 241, 231, 0.32)',
+    accentTint: 'rgba(246, 241, 231, 0.12)',
+  },
+}
+
+function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  initialSize: number,
+  fontWeight: string,
+  fontFamily: string,
+  minSize = 24,
+): number {
+  let size = initialSize
+  while (size > minSize) {
+    ctx.font = `${fontWeight} ${size}px ${fontFamily}`
+    if (ctx.measureText(text).width <= maxWidth) break
+    size -= 4
+  }
+  return size
+}
+
+function drawHairline(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  color = 'rgba(255, 255, 255, 0.12)',
+  width = 1.5,
+) {
+  ctx.save()
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.beginPath()
+  ctx.moveTo(x1, y1)
+  ctx.lineTo(x2, y2)
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawPillTag(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  w: number,
-  h: number,
-  radius: number,
-  fillColor: string,
-  strokeColor?: string,
-  strokeWidth = 2,
+  text: string,
+  bgColor: string,
+  textColor: string,
+  fontSize = 20,
 ) {
   ctx.save()
+  ctx.font = `700 ${fontSize}px ${FONT_DISPLAY}`
+  const padX = 20
+  const w = ctx.measureText(text).width + padX * 2
+  const h = fontSize + 20
+  ctx.fillStyle = bgColor
   ctx.beginPath()
-  ctx.moveTo(x + radius, y)
-  ctx.lineTo(x + w - radius, y)
-  ctx.arcTo(x + w, y, x + w, y + radius, radius)
-  ctx.lineTo(x + w, y + h - radius)
-  ctx.arcTo(x + w, y + h, x + w - radius, y + h, radius)
-  ctx.lineTo(x + radius, y + h)
-  ctx.arcTo(x, y + h, x, y + h - radius, radius)
-  ctx.lineTo(x, y + radius)
-  ctx.arcTo(x, y, x + radius, y, radius)
-  ctx.closePath()
-
-  ctx.fillStyle = fillColor
+  ctx.roundRect(x, y, w, h, 8)
   ctx.fill()
-
-  if (strokeColor) {
-    ctx.strokeStyle = strokeColor
-    ctx.lineWidth = strokeWidth
-    ctx.stroke()
-  }
+  ctx.fillStyle = textColor
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.fillText(text, x + padX, y + h / 2 + 1)
   ctx.restore()
+  return w
 }
 
 /**
- * Draws modern stadium floodlight / stadium dark gradient background.
+ * Clean architectural carbon canvas with subtle diagonal pitch lines,
+ * sharp 1px editorial margin frame, and top broadcast accent rule.
  */
-function drawAtmosphericBackground(
+function drawEditorialCanvas(
   ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  accentGlow: 'gold' | 'emerald' | 'cyan' = 'emerald',
+  W: number,
+  H: number,
+  palette: PosterPalette,
+  watermarkText?: string,
 ) {
-  // Base deep background gradient
-  const bgGrad = ctx.createLinearGradient(0, 0, width, height)
-  bgGrad.addColorStop(0, '#0a0d16')
-  bgGrad.addColorStop(0.5, '#0f1424')
-  bgGrad.addColorStop(1, '#080a12')
-  ctx.fillStyle = bgGrad
-  ctx.fillRect(0, 0, width, height)
+  // Flat Floodlight Navy ground (no gradients)
+  ctx.fillStyle = SW_NAVY
+  ctx.fillRect(0, 0, W, H)
 
-  // Subtle circular stadium floodlights
-  ctx.save()
-  const glowX1 = width * 0.2
-  const glowY1 = height * 0.15
-  const glowGrad1 = ctx.createRadialGradient(glowX1, glowY1, 10, glowX1, glowY1, 550)
+  // Crisp 10px Seam Red top rule
+  ctx.fillStyle = '#D1273B'
+  ctx.fillRect(0, 0, W, 10)
 
-  if (accentGlow === 'gold') {
-    glowGrad1.addColorStop(0, 'rgba(245, 158, 11, 0.22)')
-    glowGrad1.addColorStop(0.6, 'rgba(217, 119, 6, 0.08)')
-    glowGrad1.addColorStop(1, 'rgba(0, 0, 0, 0)')
-  } else if (accentGlow === 'cyan') {
-    glowGrad1.addColorStop(0, 'rgba(56, 189, 248, 0.22)')
-    glowGrad1.addColorStop(0.6, 'rgba(14, 165, 233, 0.08)')
-    glowGrad1.addColorStop(1, 'rgba(0, 0, 0, 0)')
-  } else {
-    glowGrad1.addColorStop(0, 'rgba(52, 211, 153, 0.22)')
-    glowGrad1.addColorStop(0.6, 'rgba(16, 185, 129, 0.08)')
-    glowGrad1.addColorStop(1, 'rgba(0, 0, 0, 0)')
+  // Giant subtle ghost numeral watermark on right edge
+  if (watermarkText) {
+    ctx.save()
+    ctx.font = `700 420px ${FONT_DISPLAY}`
+    ctx.fillStyle = 'rgba(246, 241, 231, 0.04)'
+    ctx.textAlign = 'right'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillText(watermarkText, W - 40, 620)
+    ctx.restore()
   }
-  ctx.fillStyle = glowGrad1
-  ctx.fillRect(0, 0, width, height)
 
-  // Bottom secondary glow
-  const glowX2 = width * 0.8
-  const glowY2 = height * 0.85
-  const glowGrad2 = ctx.createRadialGradient(glowX2, glowY2, 10, glowX2, glowY2, 600)
-  glowGrad2.addColorStop(0, 'rgba(99, 102, 241, 0.18)')
-  glowGrad2.addColorStop(0.7, 'rgba(79, 70, 229, 0.05)')
-  glowGrad2.addColorStop(1, 'rgba(0, 0, 0, 0)')
-  ctx.fillStyle = glowGrad2
-  ctx.fillRect(0, 0, width, height)
-  ctx.restore()
-
-  // Subtle decorative border outline
-  drawCard(ctx, 30, 30, width - 60, height - 60, 32, 'transparent', 'rgba(255, 255, 255, 0.08)', 1.5)
-}
-
-/**
- * Draws top app branding on poster.
- */
-function drawHeaderBrand(ctx: CanvasRenderingContext2D, width: number, kickerText: string) {
+  // Signature Seam & Whites dashed stitch editorial frame
   ctx.save()
-  // Badge pill
-  drawCard(ctx, (width - 260) / 2, 70, 260, 46, 23, 'rgba(255, 255, 255, 0.07)', 'rgba(255, 255, 255, 0.16)', 1)
-
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = 'bold 20px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.textAlign = 'center'
-  ctx.fillText('⚡ SCOREMATE', width / 2, 100)
-
-  // Sub-kicker
-  ctx.font = 'bold 16px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillStyle = '#94a3b8'
-  ctx.letterSpacing = '3px'
-  ctx.fillText(kickerText.toUpperCase(), width / 2, 148)
+  ctx.strokeStyle = SW_NAVY_LINE
+  ctx.lineWidth = 2
+  ctx.setLineDash([10, 7])
+  ctx.strokeRect(48, 48, W - 96, H - 96)
   ctx.restore()
+
+  void palette
 }
 
 /**
- * Draws footer on poster.
+ * Masthead: Seam Red cricket-ball stitch mark + SCOREMATE wordmark on left,
+ * wide-tracked uppercase category label on right.
  */
-function drawFooter(ctx: CanvasRenderingContext2D, width: number, height: number, subtext = 'Scored with ScoreMate · Live Cricket Scoring') {
+function drawMasthead(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  categoryLabel: string,
+  palette: PosterPalette,
+) {
+  const mx = 84
+  const my = 108
+
   ctx.save()
-  ctx.textAlign = 'center'
-  ctx.font = '16px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillStyle = '#64748b'
-  ctx.fillText(subtext, width / 2, height - 70)
+  // Flat Seam Red ball emblem
+  ctx.fillStyle = '#D1273B'
+  ctx.beginPath()
+  ctx.arc(mx + 10, my - 7, 10, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = SW_CREAM
+  ctx.lineWidth = 1.5
+  ctx.setLineDash([2.5, 2])
+  ctx.beginPath()
+  ctx.arc(mx + 10, my - 7, 6.5, -0.7, 0.7)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  ctx.font = `700 28px ${FONT_DISPLAY}`
+  ctx.fillStyle = SW_CREAM
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillText('SCOREMATE', mx + 32, my + 2)
+
+  ctx.font = `700 20px ${FONT_DISPLAY}`
+  ctx.fillStyle = palette.accent
+  ctx.textAlign = 'right'
+  ctx.fillText(categoryLabel.toUpperCase(), W - mx, my)
+  ctx.restore()
+
+  drawHairline(ctx, mx, my + 28, W - mx, my + 28, SW_NAVY_TRACK, 1.5)
+}
+
+/**
+ * Clean editorial footer bar inside the frame.
+ */
+function drawEditorialFooter(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  leftText: string,
+  rightText = 'SCOREMATE.APP',
+) {
+  const mx = 84
+  const fy = H - 82
+  drawHairline(ctx, mx, fy - 34, W - mx, fy - 34, SW_NAVY_TRACK, 1.5)
+
+  ctx.save()
+  ctx.font = `600 17px ${FONT_SANS}`
+  ctx.fillStyle = SW_MUTED
+  ctx.textAlign = 'left'
+  ctx.fillText(leftText.toUpperCase(), mx, fy)
+
+  ctx.font = `700 18px ${FONT_DISPLAY}`
+  ctx.fillStyle = SW_CREAM
+  ctx.textAlign = 'right'
+  ctx.fillText(rightText, W - mx, fy)
   ctx.restore()
 }
 
 /**
- * 1. Generates Player of the Match Card (1080 x 1350)
+ * Horizontal editorial stat strip with vertical hairline dividers (no boxy cards).
+ */
+function drawStatStrip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  items: { label: string; value: string; accent?: boolean }[],
+  palette: PosterPalette,
+) {
+  const colW = width / items.length
+  drawHairline(ctx, x, y, x + width, y, SW_NAVY_TRACK, 1.5)
+  drawHairline(ctx, x, y + 146, x + width, y + 146, SW_NAVY_TRACK, 1.5)
+
+  items.forEach((item, idx) => {
+    const cx = x + idx * colW
+    if (idx > 0) {
+      drawHairline(ctx, cx, y + 22, cx, y + 124, SW_NAVY_TRACK, 1.5)
+    }
+
+    ctx.save()
+    ctx.textAlign = 'left'
+    const padL = idx === 0 ? 0 : 28
+
+    ctx.font = `600 16px ${FONT_SANS}`
+    ctx.fillStyle = SW_MUTED
+    ctx.fillText(item.label.toUpperCase(), cx + padL, y + 48)
+
+    const valSize = fitText(ctx, item.value, colW - padL - 16, 48, '700', FONT_DISPLAY, 24)
+    ctx.font = `700 ${valSize}px ${FONT_DISPLAY}`
+    ctx.fillStyle = item.accent ? palette.accent : SW_CREAM
+    ctx.fillText(item.value, cx + padL, y + 110)
+    ctx.restore()
+  })
+}
+
+/**
+ * 1. Player of the Match Editorial Poster (1080 x 1350)
  */
 export function generatePlayerOfMatchPoster(options: PlayerOfMatchPosterOptions): string {
   if (typeof document === 'undefined') return ''
@@ -337,120 +463,118 @@ export function generatePlayerOfMatchPoster(options: PlayerOfMatchPosterOptions)
   const { player, matchSummary } = options
   const W = canvas.width
   const H = canvas.height
+  const mx = 84
+  const contentW = W - mx * 2
+  const palette = PALETTES.ochre
 
-  // Stadium atmosphere background
-  drawAtmosphericBackground(ctx, W, H, 'gold')
-  drawHeaderBrand(ctx, W, 'Player of the Match')
+  const hasRuns = (player.runs ?? 0) > 0
+  const hasWickets = (player.wickets ?? 0) > 0
+  const heroFigure = hasRuns
+    ? `${player.runs}`
+    : hasWickets
+      ? `${player.wickets}/${player.runsConceded ?? 0}`
+      : 'MVP'
 
-  // Gold Trophy Icon & Circle
+  drawEditorialCanvas(ctx, W, H, palette, heroFigure)
+  drawMasthead(ctx, W, 'Player of the Match', palette)
+
+  // Team tag + Player name (bold left-aligned editorial header)
+  drawPillTag(ctx, mx, 184, player.team.toUpperCase(), palette.accent, palette.pillText, 20)
+
   ctx.save()
-  const trophyY = 240
-  drawCard(ctx, (W - 120) / 2, trophyY - 50, 120, 120, 60, 'rgba(245, 158, 11, 0.15)', 'rgba(251, 191, 36, 0.4)', 2)
-  ctx.font = '54px sans-serif'
-  ctx.textAlign = 'center'
-  ctx.fillText('🏆', W / 2, trophyY + 28)
+  const nameUpper = player.name.toUpperCase()
+  const nameSize = fitText(ctx, nameUpper, contentW, 92, '700', FONT_DISPLAY, 44)
+  ctx.font = `700 ${nameSize}px ${FONT_DISPLAY}`
+  ctx.fillStyle = SW_CREAM
+  ctx.textAlign = 'left'
+  ctx.fillText(nameUpper, mx, 336)
   ctx.restore()
 
-  // Player Name
+  // Monumental Hero Stat Block
   ctx.save()
-  ctx.textAlign = 'center'
-  ctx.fillStyle = '#ffffff'
-  ctx.font = 'bold 54px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText(player.name, W / 2, 385)
+  ctx.textAlign = 'left'
+  const heroSize = fitText(ctx, heroFigure, contentW * 0.65, 210, '700', FONT_DISPLAY, 110)
+  ctx.font = `700 ${heroSize}px ${FONT_DISPLAY}`
+  ctx.fillStyle = palette.accent
+  ctx.fillText(heroFigure, mx - 6, 560)
 
-  // Team Pill
-  drawCard(ctx, (W - 280) / 2, 415, 280, 48, 24, 'rgba(245, 158, 11, 0.2)', 'rgba(245, 158, 11, 0.6)', 1.5)
-  ctx.fillStyle = '#fbbf24'
-  ctx.font = 'bold 22px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText(player.team.toUpperCase(), W / 2, 447)
-  ctx.restore()
+  const heroW = ctx.measureText(heroFigure).width
+  ctx.font = `700 32px ${FONT_DISPLAY}`
+  ctx.fillStyle = SW_MUTED
+  const heroUnit = hasRuns
+    ? `RUNS${player.balls ? ` (${player.balls} BALLS)` : ''}`
+    : hasWickets
+      ? `WICKETS${player.overs ? ` (${player.overs} OV)` : ''}`
+      : 'MATCH WINNER'
+  ctx.fillText(heroUnit, mx + Math.min(heroW + 24, contentW - 320), 550)
 
-  // Primary Highlight Card (Runs / Wickets)
-  drawCard(ctx, 80, 495, W - 160, 210, 24, 'rgba(255, 255, 255, 0.04)', 'rgba(255, 255, 255, 0.12)', 1.5)
-
-  ctx.save()
-  ctx.textAlign = 'center'
-  ctx.fillStyle = '#94a3b8'
-  ctx.font = 'bold 18px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText('MATCH WINNING PERFORMANCE', W / 2, 535)
-
-  ctx.fillStyle = '#38bdf8'
-  ctx.font = 'bold 56px "Outfit", "Inter", -apple-system, sans-serif'
-  const primaryHighlight = player.reason || `${player.runs ?? 0} runs`
-  ctx.fillText(primaryHighlight, W / 2, 605)
-
-  if (player.strikeRate || player.economy) {
-    ctx.fillStyle = '#cbd5e1'
-    ctx.font = '22px "Outfit", "Inter", -apple-system, sans-serif'
-    const subParts: string[] = []
-    if (player.balls !== undefined && player.balls > 0) subParts.push(`${player.balls} balls`)
-    if (player.strikeRate) subParts.push(`SR ${player.strikeRate}`)
-    if (player.fours !== undefined && player.fours > 0) subParts.push(`${player.fours}×4`)
-    if (player.sixes !== undefined && player.sixes > 0) subParts.push(`${player.sixes}×6`)
-    if (player.overs) subParts.push(`${player.overs} ov`)
-    if (player.economy) subParts.push(`Econ ${player.economy}`)
-    ctx.fillText(subParts.join('  ·  '), W / 2, 660)
+  // Secondary performance line (all-rounder detail or reason)
+  ctx.font = `600 28px ${FONT_SANS}`
+  ctx.fillStyle = SW_CREAM
+  const subtitleParts: string[] = []
+  if (hasRuns && hasWickets) {
+    subtitleParts.push(`ALL-ROUND DISPLAY  ·  ${player.wickets}/${player.runsConceded ?? 0} (${player.overs ?? '0'} OV)`)
+  } else if (player.reason) {
+    subtitleParts.push(player.reason.toUpperCase())
+  }
+  if (subtitleParts.length > 0) {
+    ctx.fillText(subtitleParts[0], mx, 624)
   }
   ctx.restore()
 
-  // 4 Key Stats Grid (Runs, Balls, 4s/6s, Strike Rate or Wickets)
-  const gridY = 740
-  const boxW = (W - 160 - 20) / 2
-  const boxH = 135
+  // Editorial 4-column hairline stat strip
+  const stripItems =
+    hasRuns
+      ? [
+          { label: 'Strike Rate', value: player.strikeRate || '0.0', accent: true },
+          { label: 'Fours', value: `${player.fours ?? 0}` },
+          { label: 'Sixes', value: `${player.sixes ?? 0}` },
+          hasWickets
+            ? { label: 'Bowling', value: `${player.wickets}/${player.runsConceded ?? 0}` }
+            : { label: 'Balls', value: `${player.balls ?? 0}` },
+        ]
+      : [
+          { label: 'Wickets', value: `${player.wickets ?? 0}`, accent: true },
+          { label: 'Overs', value: player.overs || '0.0' },
+          { label: 'Runs', value: `${player.runsConceded ?? 0}` },
+          { label: 'Economy', value: player.economy || '0.0' },
+        ]
 
-  const stats = [
-    { label: 'RUNS SCORED', val: player.runs !== undefined ? `${player.runs}` : '-' },
-    { label: 'BALLS FACED', val: player.balls !== undefined ? `${player.balls}` : '-' },
-    { label: 'BOUNDARIES', val: `${player.fours ?? 0}×4  ${player.sixes ?? 0}×6` },
-    {
-      label: player.wickets && player.wickets > 0 ? 'WICKETS TAKEN' : 'STRIKE RATE',
-      val: player.wickets && player.wickets > 0 ? `${player.wickets}/${player.runsConceded ?? 0}` : `${player.strikeRate || '0.0'}`,
-    },
-  ]
+  drawStatStrip(ctx, mx, 695, contentW, stripItems, palette)
 
-  stats.forEach((st, idx) => {
-    const col = idx % 2
-    const row = Math.floor(idx / 2)
-    const bx = 80 + col * (boxW + 20)
-    const by = gridY + row * (boxH + 18)
-
-    drawCard(ctx, bx, by, boxW, boxH, 18, 'rgba(255, 255, 255, 0.03)', 'rgba(255, 255, 255, 0.08)', 1)
-    ctx.save()
-    ctx.textAlign = 'center'
-    ctx.fillStyle = '#64748b'
-    ctx.font = 'bold 15px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(st.label, bx + boxW / 2, by + 42)
-
-    ctx.fillStyle = '#f8fafc'
-    ctx.font = 'bold 38px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(st.val, bx + boxW / 2, by + 95)
-    ctx.restore()
-  })
-
-  // Match Summary Footer Card
-  const matchCardY = 1060
-  drawCard(ctx, 80, matchCardY, W - 160, 150, 20, 'rgba(15, 23, 42, 0.7)', 'rgba(255, 255, 255, 0.1)', 1)
-
+  // Match Result Anchor Block (flat navy card with Seam Red bar)
+  const resY = 935
   ctx.save()
-  ctx.textAlign = 'center'
-  ctx.fillStyle = '#94a3b8'
-  ctx.font = 'bold 16px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText(`${matchSummary.teamOne.toUpperCase()}  vs  ${matchSummary.teamTwo.toUpperCase()}`, W / 2, matchCardY + 45)
+  ctx.fillStyle = SW_NAVY_CARD
+  ctx.fillRect(mx, resY, contentW, 185)
+  ctx.fillStyle = '#D1273B'
+  ctx.fillRect(mx, resY, 8, 185)
 
-  ctx.fillStyle = '#4ade80'
-  ctx.font = 'bold 28px "Outfit", "Inter", -apple-system, sans-serif'
-  const winText = matchSummary.winner === 'Match Drawn'
-    ? 'MATCH DRAWN'
-    : `${matchSummary.winner.toUpperCase()} WON${matchSummary.margin ? ` BY ${matchSummary.margin.toUpperCase()}` : ''}`
-  ctx.fillText(winText, W / 2, matchCardY + 95)
+  ctx.textAlign = 'left'
+  ctx.font = `700 20px ${FONT_DISPLAY}`
+  ctx.fillStyle = SW_MUTED
+  ctx.fillText(
+    `${matchSummary.teamOne.toUpperCase()}   VS   ${matchSummary.teamTwo.toUpperCase()}`,
+    mx + 36,
+    resY + 62,
+  )
+
+  const winText =
+    matchSummary.winner === 'Match Drawn' || matchSummary.winner === 'Match Tied'
+      ? matchSummary.winner.toUpperCase()
+      : `${matchSummary.winner.toUpperCase()} WON${matchSummary.margin ? ` BY ${matchSummary.margin.toUpperCase()}` : ''}`
+  const winSize = fitText(ctx, winText, contentW - 64, 44, '700', FONT_DISPLAY, 24)
+  ctx.font = `700 ${winSize}px ${FONT_DISPLAY}`
+  ctx.fillStyle = SW_CREAM
+  ctx.fillText(winText, mx + 36, resY + 128)
   ctx.restore()
 
-  drawFooter(ctx, W, H)
+  drawEditorialFooter(ctx, W, H, 'Official Match Award · Live Cricket Scoring')
   return canvas.toDataURL('image/png')
 }
 
 /**
- * 2. Generates Match Summary Poster (1080 x 1350)
+ * 2. Match Result Editorial Poster (1080 x 1350)
  */
 export function generateMatchSummaryPoster(options: MatchSummaryPosterOptions): string {
   if (typeof document === 'undefined') return ''
@@ -471,216 +595,144 @@ export function generateMatchSummaryPoster(options: MatchSummaryPosterOptions): 
   } = options
   const W = canvas.width
   const H = canvas.height
+  const mx = 84
+  const contentW = W - mx * 2
+  const palette = PALETTES.seam
 
-  drawAtmosphericBackground(ctx, W, H, 'emerald')
-  drawHeaderBrand(ctx, W, 'Match Result Summary')
+  drawEditorialCanvas(ctx, W, H, palette, 'FT')
+  drawMasthead(ctx, W, 'Full Time · Result', palette)
 
-  // Winner Banner Box
-  drawCard(ctx, 80, 185, W - 160, 110, 24, 'rgba(16, 185, 129, 0.15)', 'rgba(52, 211, 153, 0.4)', 2)
+  // Bold Result Headline
+  const winnerTitle =
+    result.winner === 'Match Drawn' || result.winner === 'Match Tied'
+      ? result.winner.toUpperCase()
+      : `${result.winner.toUpperCase()} WON`
+
   ctx.save()
-  ctx.textAlign = 'center'
-  ctx.fillStyle = '#34d399'
-  ctx.font = 'bold 36px "Outfit", "Inter", -apple-system, sans-serif'
-  const winnerTitle = result.winner === 'Match Drawn'
-    ? 'MATCH DRAWN'
-    : `${result.winner.toUpperCase()} WON`
-  ctx.fillText(winnerTitle, W / 2, 242)
+  ctx.textAlign = 'left'
+  const titleSize = fitText(ctx, winnerTitle, contentW, 82, '700', FONT_DISPLAY, 38)
+  ctx.font = `700 ${titleSize}px ${FONT_DISPLAY}`
+  ctx.fillStyle = SW_CREAM
+  ctx.fillText(winnerTitle, mx, 256)
 
   if (result.margin) {
-    ctx.fillStyle = '#cbd5e1'
-    ctx.font = '20px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(`by ${result.margin}`, W / 2, 275)
+    ctx.font = `700 30px ${FONT_DISPLAY}`
+    ctx.fillStyle = PALETTES.ochre.accent
+    ctx.fillText(`BY ${result.margin.toUpperCase()}`, mx, 304)
   }
   ctx.restore()
 
-  // Innings Scores Card (Team 1 vs Team 2)
-  const inningsCardY = 320
-  drawCard(ctx, 80, inningsCardY, W - 160, 240, 24, 'rgba(255, 255, 255, 0.04)', 'rgba(255, 255, 255, 0.1)', 1.5)
+  // Split Broadcast Scoreboard Block
+  const boardY = 350
+  const boardH = 260
+  const halfW = contentW / 2
 
-  // Team 1 Line
   ctx.save()
-  ctx.fillStyle = '#ffffff'
-  ctx.font = 'bold 34px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.textAlign = 'left'
-  ctx.fillText(firstTeam, 120, inningsCardY + 70)
+  ctx.fillStyle = SW_NAVY_CARD
+  ctx.fillRect(mx, boardY, contentW, boardH)
+  drawHairline(ctx, mx, boardY, mx + contentW, boardY, SW_NAVY_TRACK, 1.5)
+  drawHairline(ctx, mx, boardY + boardH, mx + contentW, boardY + boardH, SW_NAVY_TRACK, 1.5)
+  drawHairline(ctx, mx + halfW, boardY + 28, mx + halfW, boardY + boardH - 28, SW_NAVY_TRACK, 1.5)
 
-  ctx.textAlign = 'right'
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = 'bold 44px "Outfit", "Inter", -apple-system, sans-serif'
-  const score1 = `${firstInningsScore?.runs ?? 0}/${firstInningsScore?.wickets ?? 0}`
-  ctx.fillText(score1, W - 120, inningsCardY + 70)
+  const drawInningsCol = (
+    x: number,
+    inningsLabel: string,
+    teamName: string,
+    innings: ScoreState | null,
+    isWinner: boolean,
+  ) => {
+    const pad = 32
+    ctx.textAlign = 'left'
+    ctx.font = `600 16px ${FONT_SANS}`
+    ctx.fillStyle = isWinner ? PALETTES.ochre.accent : SW_MUTED
+    ctx.fillText(inningsLabel, x + pad, boardY + 46)
 
-  ctx.fillStyle = '#94a3b8'
-  ctx.font = '20px "Outfit", "Inter", -apple-system, sans-serif'
-  const overs1 = firstInningsScore
-    ? `(${Math.floor(firstInningsScore.balls / 6)}.${firstInningsScore.balls % 6} ov)`
-    : ''
-  ctx.fillText(overs1, W - 120, inningsCardY + 102)
+    const tSize = fitText(ctx, teamName.toUpperCase(), halfW - pad * 2, 32, '700', FONT_DISPLAY, 20)
+    ctx.font = `700 ${tSize}px ${FONT_DISPLAY}`
+    ctx.fillStyle = SW_CREAM
+    ctx.fillText(teamName.toUpperCase(), x + pad, boardY + 88)
 
-  // Divider Line
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.moveTo(120, inningsCardY + 125)
-  ctx.lineTo(W - 120, inningsCardY + 125)
-  ctx.stroke()
+    const scoreStr = innings ? `${innings.runs}/${innings.wickets}` : '—'
+    ctx.font = `700 88px ${FONT_DISPLAY}`
+    ctx.fillStyle = isWinner ? PALETTES.ochre.accent : SW_CREAM
+    ctx.fillText(scoreStr, x + pad, boardY + 188)
 
-  // Team 2 Line
-  ctx.fillStyle = '#ffffff'
-  ctx.font = 'bold 34px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.textAlign = 'left'
-  ctx.fillText(secondTeam, 120, inningsCardY + 185)
+    if (innings) {
+      const rr = innings.balls > 0 ? (innings.runs / (innings.balls / 6)).toFixed(2) : '0.00'
+      ctx.font = `600 19px ${FONT_SANS}`
+      ctx.fillStyle = SW_MUTED
+      ctx.fillText(`${formatOvers(innings.balls)} OVERS  ·  RR ${rr}`, x + pad, boardY + 228)
+    }
+  }
 
-  ctx.textAlign = 'right'
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = 'bold 44px "Outfit", "Inter", -apple-system, sans-serif'
-  const score2 = `${secondInningsScore?.runs ?? 0}/${secondInningsScore?.wickets ?? 0}`
-  ctx.fillText(score2, W - 120, inningsCardY + 185)
-
-  ctx.fillStyle = '#94a3b8'
-  ctx.font = '20px "Outfit", "Inter", -apple-system, sans-serif'
-  const overs2 = secondInningsScore
-    ? `(${Math.floor(secondInningsScore.balls / 6)}.${secondInningsScore.balls % 6} ov)`
-    : ''
-  ctx.fillText(overs2, W - 120, inningsCardY + 217)
+  drawInningsCol(mx, '1ST INNINGS', firstTeam, firstInningsScore, result.winner === firstTeam)
+  drawInningsCol(mx + halfW, '2ND INNINGS', secondTeam, secondInningsScore, result.winner === secondTeam)
   ctx.restore()
 
-  // Top Performers Section
-  const performersY = 585
-  const top1 = extractTopPerformers(firstInningsScore, firstTeam)
-  const top2 = extractTopPerformers(secondInningsScore, secondTeam)
+  // Key Performers Ledger (clean editorial rows, zero nested boxes)
+  const firstPerf = extractTopPerformers(firstInningsScore, firstTeam)
+  const secondPerf = extractTopPerformers(secondInningsScore, secondTeam)
 
-  // Section Header
-  ctx.save()
-  ctx.fillStyle = '#94a3b8'
-  ctx.font = 'bold 18px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.textAlign = 'center'
-  ctx.fillText('KEY INNINGS PERFORMERS', W / 2, performersY + 20)
-  ctx.restore()
-
-  // Two columns for Team 1 and Team 2 top performers
-  const colW = (W - 160 - 20) / 2
-  const colH = 430
-
-  // Column 1
-  drawCard(ctx, 80, performersY + 40, colW, colH, 20, 'rgba(255, 255, 255, 0.03)', 'rgba(255, 255, 255, 0.08)', 1)
-  ctx.save()
-  ctx.textAlign = 'left'
-  ctx.fillStyle = '#38bdf8'
-  ctx.font = 'bold 22px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText(firstTeam.substring(0, 16), 110, performersY + 80)
-
-  let curY = performersY + 130
-  ctx.fillStyle = '#64748b'
-  ctx.font = 'bold 14px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText('TOP BATTERS', 110, curY)
-  curY += 28
-
-  top1.topBatters.forEach((b) => {
-    ctx.fillStyle = '#f1f5f9'
-    ctx.font = 'bold 20px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(b.name, 110, curY)
-    ctx.fillStyle = '#4ade80'
-    ctx.textAlign = 'right'
-    ctx.fillText(b.highlight, 80 + colW - 30, curY)
-    ctx.textAlign = 'left'
-    curY += 22
-    ctx.fillStyle = '#94a3b8'
-    ctx.font = '14px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(b.subtext, 110, curY)
-    curY += 36
-  })
-
-  curY = performersY + 280
-  ctx.fillStyle = '#64748b'
-  ctx.font = 'bold 14px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText('TOP BOWLERS', 110, curY)
-  curY += 28
-
-  top2.topBowlers.forEach((bw) => {
-    ctx.fillStyle = '#f1f5f9'
-    ctx.font = 'bold 20px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(bw.name, 110, curY)
-    ctx.fillStyle = '#38bdf8'
-    ctx.textAlign = 'right'
-    ctx.fillText(bw.highlight, 80 + colW - 30, curY)
-    ctx.textAlign = 'left'
-    curY += 22
-    ctx.fillStyle = '#94a3b8'
-    ctx.font = '14px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(bw.subtext, 110, curY)
-    curY += 36
-  })
-  ctx.restore()
-
-  // Column 2
-  const col2X = 80 + colW + 20
-  drawCard(ctx, col2X, performersY + 40, colW, colH, 20, 'rgba(255, 255, 255, 0.03)', 'rgba(255, 255, 255, 0.08)', 1)
-  ctx.save()
-  ctx.textAlign = 'left'
-  ctx.fillStyle = '#fbbf24'
-  ctx.font = 'bold 22px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText(secondTeam.substring(0, 16), col2X + 30, performersY + 80)
-
-  curY = performersY + 130
-  ctx.fillStyle = '#64748b'
-  ctx.font = 'bold 14px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText('TOP BATTERS', col2X + 30, curY)
-  curY += 28
-
-  top2.topBatters.forEach((b) => {
-    ctx.fillStyle = '#f1f5f9'
-    ctx.font = 'bold 20px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(b.name, col2X + 30, curY)
-    ctx.fillStyle = '#4ade80'
-    ctx.textAlign = 'right'
-    ctx.fillText(b.highlight, col2X + colW - 30, curY)
-    ctx.textAlign = 'left'
-    curY += 22
-    ctx.fillStyle = '#94a3b8'
-    ctx.font = '14px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(b.subtext, col2X + 30, curY)
-    curY += 36
-  })
-
-  curY = performersY + 280
-  ctx.fillStyle = '#64748b'
-  ctx.font = 'bold 14px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText('TOP BOWLERS', col2X + 30, curY)
-  curY += 28
-
-  top1.topBowlers.forEach((bw) => {
-    ctx.fillStyle = '#f1f5f9'
-    ctx.font = 'bold 20px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(bw.name, col2X + 30, curY)
-    ctx.fillStyle = '#38bdf8'
-    ctx.textAlign = 'right'
-    ctx.fillText(bw.highlight, col2X + colW - 30, curY)
-    ctx.textAlign = 'left'
-    curY += 22
-    ctx.fillStyle = '#94a3b8'
-    ctx.font = '14px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(bw.subtext, col2X + 30, curY)
-    curY += 36
-  })
-  ctx.restore()
-
-  // Match Info Bar
-  if (venue) {
+  const drawPerfColumn = (
+    x: number,
+    yStart: number,
+    colWidth: number,
+    teamLabel: string,
+    batters: TopPerformer[],
+    bowlers: TopPerformer[],
+  ) => {
+    let cy = yStart
     ctx.save()
-    ctx.fillStyle = '#94a3b8'
-    ctx.font = '18px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.textAlign = 'center'
-    ctx.fillText(`📍 ${venue}`, W / 2, 1140)
+    ctx.textAlign = 'left'
+    ctx.font = `700 19px ${FONT_DISPLAY}`
+    ctx.fillStyle = PALETTES.ochre.accent
+    ctx.fillText(teamLabel.toUpperCase(), x, cy)
+    cy += 18
+    drawHairline(ctx, x, cy, x + colWidth, cy, SW_NAVY_TRACK, 1.5)
+    cy += 42
+
+    const rows = [
+      ...batters.map((b) => ({ ...b, kind: 'BAT' })),
+      ...bowlers.map((bw) => ({ ...bw, kind: 'BOWL' })),
+    ].slice(0, 4)
+
+    for (const row of rows) {
+      ctx.font = `700 22px ${FONT_SANS}`
+      ctx.fillStyle = SW_CREAM
+      ctx.textAlign = 'left'
+      ctx.fillText(row.name.slice(0, 18), x, cy)
+
+      ctx.font = `700 26px ${FONT_DISPLAY}`
+      ctx.fillStyle = row.kind === 'BAT' ? SW_CREAM : palette.accent
+      ctx.textAlign = 'right'
+      ctx.fillText(row.highlight, x + colWidth, cy)
+
+      ctx.font = `500 16px ${FONT_SANS}`
+      ctx.fillStyle = SW_MUTED
+      ctx.textAlign = 'left'
+      ctx.fillText(row.subtext, x, cy + 26)
+
+      cy += 64
+      drawHairline(ctx, x, cy - 18, x + colWidth, cy - 18, SW_NAVY_TRACK, 1)
+    }
     ctx.restore()
   }
 
-  drawFooter(ctx, W, H)
+  const perfColW = (contentW - 48) / 2
+  drawPerfColumn(mx, 690, perfColW, `${firstTeam} · Performers`, firstPerf.topBatters, secondPerf.topBowlers)
+  drawPerfColumn(mx + perfColW + 48, 690, perfColW, `${secondTeam} · Performers`, secondPerf.topBatters, firstPerf.topBowlers)
+
+  drawEditorialFooter(
+    ctx,
+    W,
+    H,
+    venue ? `Venue: ${venue}` : 'Official Match Summary · Live Cricket Scoring',
+  )
   return canvas.toDataURL('image/png')
 }
 
 /**
- * 3. Generates Individual Milestone Poster (1080 x 1350)
+ * 3. Milestone Editorial Poster (1080 x 1350)
  */
 export function generateMilestonePoster(options: MilestonePosterOptions): string {
   if (typeof document === 'undefined') return ''
@@ -694,103 +746,97 @@ export function generateMilestonePoster(options: MilestonePosterOptions): string
   const { milestone, matchSummary } = options
   const W = canvas.width
   const H = canvas.height
+  const mx = 84
+  const contentW = W - mx * 2
 
-  drawAtmosphericBackground(ctx, W, H, milestone.type === 'runs' ? 'gold' : 'cyan')
-  drawHeaderBrand(ctx, W, 'Match Milestone')
+  const isCenturyOrFifer =
+    (milestone.type === 'runs' && milestone.value >= 100) ||
+    (milestone.type === 'wickets' && milestone.value >= 5)
+  const palette = isCenturyOrFifer ? PALETTES.ochre : PALETTES.seam
 
-  // Star Icon
+  const cleanTitle = milestone.title.replace(/!+$/, '').toUpperCase()
+  const heroFigure =
+    milestone.type === 'runs'
+      ? `${milestone.value}`
+      : `${milestone.value}/${milestone.runsConceded ?? 0}`
+
+  drawEditorialCanvas(ctx, W, H, palette, heroFigure)
+  drawMasthead(ctx, W, 'Match Milestone', palette)
+
+  // Category Pill + Milestone Title
+  drawPillTag(ctx, mx, 184, cleanTitle, palette.accent, palette.pillText, 22)
+
+  // Player Name & Team
   ctx.save()
-  const iconY = 240
-  drawCard(ctx, (W - 120) / 2, iconY - 50, 120, 120, 60, 'rgba(255, 255, 255, 0.08)', 'rgba(255, 255, 255, 0.2)', 2)
-  ctx.font = '54px sans-serif'
-  ctx.textAlign = 'center'
-  ctx.fillText(milestone.type === 'runs' ? '🏏' : '🎯', W / 2, iconY + 28)
+  const nameUpper = milestone.name.toUpperCase()
+  const nameSize = fitText(ctx, nameUpper, contentW, 88, '700', FONT_DISPLAY, 42)
+  ctx.font = `700 ${nameSize}px ${FONT_DISPLAY}`
+  ctx.fillStyle = SW_CREAM
+  ctx.textAlign = 'left'
+  ctx.fillText(nameUpper, mx, 336)
+
+  ctx.font = `700 24px ${FONT_DISPLAY}`
+  ctx.fillStyle = SW_MUTED
+  ctx.fillText(milestone.team.toUpperCase(), mx, 382)
   ctx.restore()
 
-  // Milestone Title (e.g. "CENTURY!", "HALF-CENTURY!")
+  // Monumental Hero Numeral
   ctx.save()
-  ctx.textAlign = 'center'
-  ctx.fillStyle = milestone.type === 'runs' ? '#f59e0b' : '#38bdf8'
-  ctx.font = 'bold 36px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText(milestone.title, W / 2, 380)
+  ctx.textAlign = 'left'
+  const heroSize = fitText(ctx, heroFigure, contentW, 250, '700', FONT_DISPLAY, 140)
+  ctx.font = `700 ${heroSize}px ${FONT_DISPLAY}`
+  ctx.fillStyle = palette.accent
+  ctx.fillText(heroFigure, mx - 8, 660)
 
-  // Player Name
-  ctx.fillStyle = '#ffffff'
-  ctx.font = 'bold 58px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText(milestone.name, W / 2, 455)
-
-  // Team Pill
-  drawCard(ctx, (W - 280) / 2, 485, 280, 48, 24, 'rgba(255, 255, 255, 0.08)', 'rgba(255, 255, 255, 0.2)', 1.5)
-  ctx.fillStyle = '#cbd5e1'
-  ctx.font = 'bold 22px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText(milestone.team.toUpperCase(), W / 2, 517)
+  ctx.font = `700 28px ${FONT_DISPLAY}`
+  ctx.fillStyle = SW_CREAM
+  const subline =
+    milestone.type === 'runs'
+      ? `RUNS OFF ${milestone.balls ?? 0} BALLS  ·  SR ${milestone.strikeRate ?? '0.0'}`
+      : `WICKETS IN ${milestone.overs ?? '0'} OVERS  ·  ECON ${milestone.economy ?? '0.0'}`
+  ctx.fillText(subline, mx, 725)
   ctx.restore()
 
-  // Big Hero Stat Box
-  drawCard(ctx, 80, 570, W - 160, 260, 28, 'rgba(255, 255, 255, 0.04)', 'rgba(255, 255, 255, 0.12)', 2)
+  // 4-Column Editorial Stat Strip
+  const stripItems =
+    milestone.type === 'runs'
+      ? [
+          { label: 'Fours', value: `${milestone.fours ?? 0}`, accent: true },
+          { label: 'Sixes', value: `${milestone.sixes ?? 0}`, accent: true },
+          { label: 'Strike Rate', value: `${milestone.strikeRate ?? '0.0'}` },
+          { label: 'Boundary Runs', value: `${(milestone.fours ?? 0) * 4 + (milestone.sixes ?? 0) * 6}` },
+        ]
+      : [
+          { label: 'Wickets', value: `${milestone.value}`, accent: true },
+          { label: 'Overs', value: `${milestone.overs ?? '0'}` },
+          { label: 'Runs', value: `${milestone.runsConceded ?? 0}` },
+          { label: 'Economy', value: `${milestone.economy ?? '0.0'}` },
+        ]
 
+  drawStatStrip(ctx, mx, 800, contentW, stripItems, palette)
+
+  // Matchup Context Bar
   ctx.save()
-  ctx.textAlign = 'center'
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = 'bold 120px "Outfit", "Inter", -apple-system, sans-serif'
-  const heroText = milestone.type === 'runs' ? `${milestone.value}` : `${milestone.value} Wkts`
-  ctx.fillText(heroText, W / 2, 725)
+  ctx.fillStyle = SW_NAVY_CARD
+  ctx.fillRect(mx, 1020, contentW, 110)
+  ctx.fillStyle = palette.accent
+  ctx.fillRect(mx, 1020, 8, 110)
 
-  ctx.fillStyle = '#94a3b8'
-  ctx.font = '24px "Outfit", "Inter", -apple-system, sans-serif'
-  const heroSub = milestone.type === 'runs'
-    ? `${milestone.balls ?? 0} BALLS FACED  ·  STRIKE RATE ${milestone.strikeRate ?? '0.0'}`
-    : `${milestone.overs ?? '0'} OVERS  ·  ${milestone.runsConceded ?? 0} RUNS CONCEDED`
-  ctx.fillText(heroSub, W / 2, 785)
+  ctx.textAlign = 'left'
+  ctx.font = `600 16px ${FONT_SANS}`
+  ctx.fillStyle = SW_MUTED
+  ctx.fillText('FIXTURE', mx + 32, 1060)
+
+  ctx.font = `700 32px ${FONT_DISPLAY}`
+  ctx.fillStyle = SW_CREAM
+  ctx.fillText(
+    `${matchSummary.teamOne.toUpperCase()}   VS   ${matchSummary.teamTwo.toUpperCase()}`,
+    mx + 32,
+    1104,
+  )
   ctx.restore()
 
-  // Detailed Stats Breakdown Grid
-  const gridY = 865
-  const boxW = (W - 160 - 20) / 2
-  const boxH = 135
-
-  const stats = milestone.type === 'runs'
-    ? [
-        { label: 'FOURS HIT', val: `${milestone.fours ?? 0} (${(milestone.fours ?? 0) * 4} runs)` },
-        { label: 'SIXES HIT', val: `${milestone.sixes ?? 0} (${(milestone.sixes ?? 0) * 6} runs)` },
-        { label: 'STRIKE RATE', val: `${milestone.strikeRate ?? '0.0'}` },
-        { label: 'RUNS FROM BOUNDARIES', val: `${(milestone.fours ?? 0) * 4 + (milestone.sixes ?? 0) * 6}` },
-      ]
-    : [
-        { label: 'OVERS BOWLED', val: `${milestone.overs ?? '0'}` },
-        { label: 'RUNS CONCEDED', val: `${milestone.runsConceded ?? 0}` },
-        { label: 'ECONOMY RATE', val: `${milestone.economy ?? '0.0'}` },
-        { label: 'WICKETS', val: `${milestone.value}` },
-      ]
-
-  stats.forEach((st, idx) => {
-    const col = idx % 2
-    const row = Math.floor(idx / 2)
-    const bx = 80 + col * (boxW + 20)
-    const by = gridY + row * (boxH + 18)
-
-    drawCard(ctx, bx, by, boxW, boxH, 18, 'rgba(255, 255, 255, 0.03)', 'rgba(255, 255, 255, 0.08)', 1)
-    ctx.save()
-    ctx.textAlign = 'center'
-    ctx.fillStyle = '#64748b'
-    ctx.font = 'bold 15px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(st.label, bx + boxW / 2, by + 42)
-
-    ctx.fillStyle = '#f8fafc'
-    ctx.font = 'bold 36px "Outfit", "Inter", -apple-system, sans-serif'
-    ctx.fillText(st.val, bx + boxW / 2, by + 95)
-    ctx.restore()
-  })
-
-  // Match Summary Footer
-  ctx.save()
-  ctx.textAlign = 'center'
-  ctx.fillStyle = '#94a3b8'
-  ctx.font = 'bold 18px "Outfit", "Inter", -apple-system, sans-serif'
-  ctx.fillText(`${matchSummary.teamOne.toUpperCase()}  vs  ${matchSummary.teamTwo.toUpperCase()}`, W / 2, 1200)
-  ctx.restore()
-
-  drawFooter(ctx, W, H)
+  drawEditorialFooter(ctx, W, H, 'Match Milestone · Scored with ScoreMate')
   return canvas.toDataURL('image/png')
 }
 

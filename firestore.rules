@@ -1,29 +1,146 @@
 rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users/{userId}
+// Document ID: Firebase Auth UID
+// Subcollections:
+//   - matches/{matchId}: User-owned persisted cricket match records
+//   - teams/{teamId}: User-owned team records
+//   - players/{playerId}: User-owned player records
+// Access: Strictly private to the authenticated owner (request.auth.uid == userId).
+//
+// Collection: liveMatches/{shareCode}
+// Document ID: 4-to-12 character uppercase alphanumeric share code (^[A-Z0-9]{4,12}$)
+// Fields:
+//   - shareCode: string (required, immutable, must equal document ID and match ^[A-Z0-9]{4,12}$)
+//   - hostUid: string (required, immutable, must equal creator's request.auth.uid, <= 128 chars)
+//   - snapshot: map (required, LiveMatchSnapshot scoreboard payload, <= 32 top-level keys, no PII)
+//   - updatedAt: string (optional, ISO 8601 timestamp string, <= 64 chars)
+// Access:
+//   - Public single-document get ONLY (for spectator onSnapshot streaming); list is denied.
+//   - Create/update/delete restricted to the authenticated host who owns hostUid.
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the user-scoped path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that all required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Ensure immutable fields are not modified during an update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate live stream share code format (4-12 uppercase alphanumeric characters)
+    function isValidShareCode(code) {
+      return code is string && code.matches('^[A-Z0-9]{4,12}$');
+    }
+
+    // Validate ISO 8601 date string format and bound length
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+             dateStr.size() <= 64 &&
+             dateStr.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$');
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Validate liveMatches/{shareCode} schema on both create and update
+    function isValidLiveMatch(shareCode) {
+      return isValidShareCode(shareCode) &&
+             hasOnlyAllowedFields(['shareCode', 'hostUid', 'snapshot', 'updatedAt']) &&
+             hasRequiredFields(['shareCode', 'hostUid', 'snapshot']) &&
+             request.resource.data.shareCode is string &&
+             request.resource.data.shareCode == shareCode &&
+             request.resource.data.hostUid is string &&
+             request.resource.data.hostUid.size() > 0 &&
+             request.resource.data.hostUid.size() <= 128 &&
+             request.resource.data.snapshot is map &&
+             request.resource.data.snapshot.size() <= 32 &&
+             (!('updatedAt' in request.resource.data) ||
+              isValidDateString(request.resource.data.updatedAt));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
     // Deny all access by default
     match /{document=**} {
       allow read, write: if false;
     }
 
+    // Public real-time cricket match spectator streaming: liveMatches/{shareCode}
+    match /liveMatches/{shareCode} {
+      // Allow public single-document read (e.g., onSnapshot by shareCode), deny collection listing
+      allow get: if true;
+      allow list: if false;
+
+      // Authenticated host can create a live match stream for themselves
+      allow create: if isAuthenticated() &&
+                       isValidLiveMatch(shareCode) &&
+                       request.resource.data.hostUid == request.auth.uid;
+
+      // Only the original host can update the live match stream; hostUid and shareCode are immutable
+      allow update: if isAuthenticated() &&
+                       resource.data.hostUid == request.auth.uid &&
+                       isValidLiveMatch(shareCode) &&
+                       areImmutableFieldsUnchanged(['hostUid', 'shareCode']) &&
+                       request.resource.data.hostUid == resource.data.hostUid;
+
+      // Only the original host can delete/end the live match stream
+      allow delete: if isAuthenticated() &&
+                       resource.data.hostUid == request.auth.uid;
+    }
+
     // User-scoped data partition: users/{userId}
     match /users/{userId} {
       // Direct user document
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if isOwner(userId);
 
       // User's matches
       match /matches/{matchId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isOwner(userId);
       }
 
       // User's teams
       match /teams/{teamId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isOwner(userId);
       }
 
       // User's players
       match /players/{playerId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isOwner(userId);
       }
     }
   }

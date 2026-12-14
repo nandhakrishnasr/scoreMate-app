@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useScoring } from './useScoring'
 import { ACTIVE_MATCH_KEY } from '../services/storageService'
 import { createLiveScoreImage } from '../services/canvasService'
@@ -10,8 +10,14 @@ import { syncService } from '../services/syncService.ts'
 import type { PersistedMatchRecord } from '../types/database.ts'
 import { persistSquadToRepositories } from '../services/squadService'
 import type { MatchState } from '../context/MatchContext'
-import type { CompletedMatch, MatchResult, ScoreState } from '../types/match'
+import { DEFAULT_MATCH_RULES, type CompletedMatch, type MatchResult, type ScoreState } from '../types/match'
 import { validateTeamMatchup, validateOpeningSelection } from '../utils/validation'
+import {
+  generateLiveShareCode,
+  publishLiveMatchSnapshot,
+  stopCloudLiveMatch,
+} from '../services/liveStreamCloudService'
+import type { LiveMatchSnapshot } from '../types/match'
 
 export function useMatchCoordinator(matchState: MatchState) {
   const {
@@ -22,6 +28,7 @@ export function useMatchCoordinator(matchState: MatchState) {
     overs,
     teamSize,
     lastManBatting,
+    matchRules,
     tossWinner,
     decision,
     homePlayers,
@@ -42,6 +49,7 @@ export function useMatchCoordinator(matchState: MatchState) {
     setOvers,
     setTeamSize,
     setLastManBatting,
+    setMatchRules,
     setVenue,
     setCompetition,
     setTossCaller,
@@ -69,6 +77,71 @@ export function useMatchCoordinator(matchState: MatchState) {
   const [playerMessage, setPlayerMessage] = useState('')
   const [milestone, setMilestone] = useState('')
   const [shareImage, setShareImage] = useState<string | null>(null)
+  const [cloudShareCode, setCloudShareCode] = useState<string | null>(null)
+  const [cloudStreamError, setCloudStreamError] = useState<string | null>(null)
+  const prevScoreRef = useRef<ScoreState | null>(null)
+  const milestoneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    const prev = prevScoreRef.current
+    prevScoreRef.current = score
+
+    if (!score || !prev) return
+    // Ignore undo / innings reset transitions
+    if (score.balls < prev.balls || score.runs < prev.runs) return
+
+    let nextMilestone = ''
+
+    if ((score.wicketStreak ?? 0) >= 3 && (prev.wicketStreak ?? 0) < 3) {
+      nextMilestone = `🎩 Hat-trick for ${score.bowler.name}!`
+    } else if (score.bowler.wickets === 5 && prev.bowler.wickets < 5) {
+      nextMilestone = `🔥 5-wicket haul for ${score.bowler.name}!`
+    } else {
+      for (const batter of score.battingStats) {
+        const prevBatter = prev.battingStats.find((p) => p.name === batter.name)
+        const prevRuns = prevBatter?.runs ?? 0
+        if (batter.runs >= 100 && prevRuns < 100) {
+          nextMilestone = `💯 Century for ${batter.name}! (${batter.runs} off ${batter.balls})`
+          break
+        }
+        if (batter.runs >= 50 && prevRuns < 50) {
+          nextMilestone = `🏏 Half-century for ${batter.name}! (${batter.runs} off ${batter.balls})`
+          break
+        }
+      }
+    }
+
+    if (!nextMilestone) {
+      const curPart = score.partnership?.runs ?? 0
+      const prevPart = prev.partnership?.runs ?? 0
+      if (curPart >= 100 && prevPart < 100) {
+        nextMilestone = `🤝 100-run partnership!`
+      } else if (curPart >= 50 && prevPart < 50) {
+        nextMilestone = `🤝 50-run partnership!`
+      } else if (
+        score.overHistory.length > prev.overHistory.length &&
+        (score.bowler.maidens ?? 0) > (prev.bowler.maidens ?? 0)
+      ) {
+        const lastOver = score.overHistory.at(-1)
+        if (lastOver) nextMilestone = `🎯 Maiden over by ${lastOver.bowler}!`
+      }
+    }
+
+    if (nextMilestone) {
+      setMilestone(nextMilestone)
+      if (milestoneTimerRef.current) clearTimeout(milestoneTimerRef.current)
+      milestoneTimerRef.current = setTimeout(() => {
+        setMilestone('')
+        milestoneTimerRef.current = null
+      }, 3500)
+    }
+  }, [score])
+
+  useEffect(() => {
+    return () => {
+      if (milestoneTimerRef.current) clearTimeout(milestoneTimerRef.current)
+    }
+  }, [])
 
   // ---------------------------------------------------------------------------
   // Terminal persistence state — exposed so LiveScreen can show loading / error
@@ -79,6 +152,13 @@ export function useMatchCoordinator(matchState: MatchState) {
   const pendingFinalScoreRef = useRef<ScoreState | null>(null)
 
   const maxBalls = Math.max(1, Number(overs) || 8) * 6
+  const parsedTeamSize = Math.max(2, Number(teamSize) || battingRoster.length || 11)
+  const effectiveSquadSize = battingRoster.length > 0
+    ? Math.min(battingRoster.length, parsedTeamSize)
+    : parsedTeamSize
+  const maxWickets = lastManBatting
+    ? effectiveSquadSize
+    : Math.max(1, effectiveSquadSize - 1)
   const overNumber = score ? Math.floor(score.balls / 6) : 0
   const ballNumber = score ? score.balls % 6 : 0
 
@@ -93,6 +173,7 @@ export function useMatchCoordinator(matchState: MatchState) {
     setOvers('8')
     setTeamSize('11')
     setLastManBatting(false)
+    setMatchRules(DEFAULT_MATCH_RULES)
     setVenue('')
     setCompetition('')
     setTossCaller(null)
@@ -116,6 +197,11 @@ export function useMatchCoordinator(matchState: MatchState) {
     setMessage('')
     setMilestone('')
     setShareImage(null)
+    if (cloudShareCode) {
+      void stopCloudLiveMatch(cloudShareCode)
+      setCloudShareCode(null)
+      setCloudStreamError(null)
+    }
     setScreen('setup')
   }
 
@@ -125,7 +211,9 @@ export function useMatchCoordinator(matchState: MatchState) {
     history,
     setHistory,
     maxBalls,
+    maxWickets,
     lastManBatting,
+    matchRules,
     battingRoster,
     inningsNumber,
     firstInningsScore,
@@ -304,7 +392,7 @@ export function useMatchCoordinator(matchState: MatchState) {
         : finalScore.runs >= target
           ? {
               winner: chaseTeam,
-              margin: `${Math.max(0, (lastManBatting ? battingRoster.length : Math.max(0, battingRoster.length - 1)) - finalScore.wickets)} wickets to spare`,
+              margin: `${Math.max(0, maxWickets - finalScore.wickets)} wickets to spare`,
             }
           : {
               winner: firstTeam,
@@ -337,6 +425,7 @@ export function useMatchCoordinator(matchState: MatchState) {
       overs,
       teamSize,
       lastManBatting,
+      matchRules,
       venue: matchState.venue,
       competition: matchState.competition,
       tossCaller: matchState.tossCaller,
@@ -349,7 +438,7 @@ export function useMatchCoordinator(matchState: MatchState) {
       openingNonStriker,
       openingBowler,
       score: finalScore,
-      history,
+      history: [],
       inningsNumber,
       firstBattingHome,
       firstInningsScore,
@@ -382,6 +471,11 @@ export function useMatchCoordinator(matchState: MatchState) {
         localStorage.removeItem(ACTIVE_MATCH_KEY)
         setIsFinishing(false)
         pendingFinalScoreRef.current = null
+        if (cloudShareCode) {
+          void stopCloudLiveMatch(cloudShareCode)
+          setCloudShareCode(null)
+          setCloudStreamError(null)
+        }
         setScreen('result')
       } catch {
         setIsFinishing(false)
@@ -458,6 +552,64 @@ export function useMatchCoordinator(matchState: MatchState) {
     resetMatchState()
   }
 
+  /**
+   * Launches a 1-over Super Over tie-breaker with the same teams & squads.
+   * Per ICC Super Over rules: 1 over, 2 wickets max (3 batters), chasing team bats first.
+   */
+  function startSuperOver() {
+    const newId = generateUUID()
+    setMatchId(newId)
+    setOvers('1')
+    setTeamSize('3')
+    setLastManBatting(false)
+    const baseComp = matchState.competition.replace(/\s*·\s*Super Over$/i, '').trim()
+    setCompetition(baseComp ? `${baseComp} · Super Over` : 'Super Over')
+    // Team that batted second in the main match bats first in the Super Over
+    const superOverFirstHome = !firstBattingHome
+    setTossWinner(superOverFirstHome ? 'host' : 'visitor')
+    setDecision('bat')
+    setFirstBattingHome(superOverFirstHome)
+    setInningsNumber(1)
+    setFirstInningsScore(null)
+    setMatchResult(null)
+    setScore(null)
+    setHistory([])
+    setOpeningStriker('')
+    setOpeningNonStriker('')
+    setOpeningBowler('')
+    scoring.resetModals()
+    setPlayerMessage('')
+    setMilestone('')
+    setShareImage(null)
+    setScreen('opening-select')
+  }
+
+  async function toggleCloudLive(snapshot: LiveMatchSnapshot) {
+    if (cloudShareCode) {
+      const codeToStop = cloudShareCode
+      setCloudShareCode(null)
+      setCloudStreamError(null)
+      await stopCloudLiveMatch(codeToStop)
+      return
+    }
+    const newCode = generateLiveShareCode()
+    const res = await publishLiveMatchSnapshot(newCode, snapshot)
+    if (res.ok) {
+      setCloudShareCode(newCode)
+      setCloudStreamError(null)
+    } else {
+      setCloudStreamError(res.error ?? 'Could not start real-time cloud stream.')
+    }
+  }
+
+  function publishCloudSnapshotIfActive(snapshot: LiveMatchSnapshot) {
+    if (!cloudShareCode) return
+    void publishLiveMatchSnapshot(cloudShareCode, snapshot).then((res) => {
+      if (!res.ok && res.error) setCloudStreamError(res.error)
+      else setCloudStreamError(null)
+    })
+  }
+
   return {
     scoring,
     maxBalls,
@@ -466,6 +618,10 @@ export function useMatchCoordinator(matchState: MatchState) {
     milestone,
     shareImage,
     shareLiveUpdate,
+    cloudShareCode,
+    cloudStreamError,
+    toggleCloudLive,
+    publishCloudSnapshotIfActive,
     playerMessage,
     startMatch,
     continueToRoster,
@@ -474,6 +630,7 @@ export function useMatchCoordinator(matchState: MatchState) {
     beginSecondInnings,
     endMatch,
     startNewMatch,
+    startSuperOver,
     isFinishing,
     finishError,
     retryFinishMatch,

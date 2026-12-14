@@ -1,25 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as CapacitorApp } from '@capacitor/app'
-import MatchRouter from './components/MatchRouter'
 import { LoginScreen } from './screens/LoginScreen'
 import { SetupScreen } from './screens/SetupScreen'
-import { MatchOptionsScreen } from './screens/MatchOptionsScreen'
-import { PlayersScreen } from './screens/PlayersScreen'
-import { OpeningSelectScreen } from './screens/OpeningSelectScreen'
-import { InningsBreakScreen } from './screens/InningsBreakScreen'
-import { SecondOpeningScreen } from './screens/SecondOpeningScreen'
 import { LiveScreen } from './screens/LiveScreen'
 import { ConfirmModal } from './components/modals/ConfirmModal'
-import { SettingsModal } from './components/modals/SettingsModal'
-import { HistoryScreen } from './screens/HistoryScreen'
-import { TeamsScreen } from './screens/TeamsScreen'
-import { PlayersStatsScreen } from './screens/PlayersStatsScreen'
-import { ProfileScreen } from './screens/ProfileScreen'
-import { ScorecardScreen } from './screens/ScorecardScreen'
-import { ResultScreen } from './screens/ResultScreen'
-import { LiveViewerScreen } from './screens/LiveViewerScreen'
 import { decodeLiveMatchFromUrl } from './services/liveShareService'
+import { extractCloudLiveCodeFromUrl } from './services/liveStreamCloudService'
 import type { LiveMatchSnapshot } from './types/match'
 import { MatchProvider, useMatchState } from './context/MatchContext'
 import { SettingsContext } from './context/SettingsContext'
@@ -30,10 +17,56 @@ import { computeBackAction, type BackState } from './services/navigationService'
 import { THEME_KEY } from './services/storageService'
 import { resolveInitialTheme, applyTheme, type Theme } from './utils/theme'
 import { matchRepository } from './services/repositories/matchRepository'
+import { syncService } from './services/syncService'
 import { toCompletedMatch } from './types/database'
-import { checkAndRunAutomaticBackup } from './services/autoBackupService'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { ThemeProvider } from './context/ThemeContext'
+import { OnboardingOverlay } from './components/common/OnboardingOverlay'
 import './index.css'
+import './styles/seam.css'
+
+const MatchOptionsScreen = lazy(() =>
+  import('./screens/MatchOptionsScreen').then((m) => ({ default: m.MatchOptionsScreen })),
+)
+const PlayersScreen = lazy(() =>
+  import('./screens/PlayersScreen').then((m) => ({ default: m.PlayersScreen })),
+)
+const OpeningSelectScreen = lazy(() =>
+  import('./screens/OpeningSelectScreen').then((m) => ({ default: m.OpeningSelectScreen })),
+)
+const InningsBreakScreen = lazy(() =>
+  import('./screens/InningsBreakScreen').then((m) => ({ default: m.InningsBreakScreen })),
+)
+const SecondOpeningScreen = lazy(() =>
+  import('./screens/SecondOpeningScreen').then((m) => ({ default: m.SecondOpeningScreen })),
+)
+const HistoryScreen = lazy(() =>
+  import('./screens/HistoryScreen').then((m) => ({ default: m.HistoryScreen })),
+)
+const TeamsScreen = lazy(() =>
+  import('./screens/TeamsScreen').then((m) => ({ default: m.TeamsScreen })),
+)
+const PlayersStatsScreen = lazy(() =>
+  import('./screens/PlayersStatsScreen').then((m) => ({ default: m.PlayersStatsScreen })),
+)
+const ProfileScreen = lazy(() =>
+  import('./screens/ProfileScreen').then((m) => ({ default: m.ProfileScreen })),
+)
+const ScorecardScreen = lazy(() =>
+  import('./screens/ScorecardScreen').then((m) => ({ default: m.ScorecardScreen })),
+)
+const ResultScreen = lazy(() =>
+  import('./screens/ResultScreen').then((m) => ({ default: m.ResultScreen })),
+)
+const LiveViewerScreen = lazy(() =>
+  import('./screens/LiveViewerScreen').then((m) => ({ default: m.LiveViewerScreen })),
+)
+const SettingsModal = lazy(() =>
+  import('./components/modals/SettingsModal').then((m) => ({ default: m.SettingsModal })),
+)
+const StyleguideScreen = lazy(() =>
+  import('./screens/StyleguideScreen').then((m) => ({ default: m.StyleguideScreen })),
+)
 
 function AppContent() {
   const { status, loading } = useAuth()
@@ -49,6 +82,7 @@ function AppContent() {
     overs,
     teamSize,
     lastManBatting,
+    matchRules,
     venue,
     competition,
     tossCaller,
@@ -73,6 +107,7 @@ function AppContent() {
     setOvers,
     setTeamSize,
     setLastManBatting,
+    setMatchRules,
     setVenue,
     setCompetition,
     setTossCaller,
@@ -95,6 +130,10 @@ function AppContent() {
     milestone,
     shareImage,
     shareLiveUpdate,
+    cloudShareCode,
+    cloudStreamError,
+    toggleCloudLive,
+    publishCloudSnapshotIfActive,
     playerMessage,
     startMatch,
     continueToRoster,
@@ -103,6 +142,7 @@ function AppContent() {
     beginSecondInnings,
     endMatch,
     startNewMatch,
+    startSuperOver,
     isFinishing,
     finishError,
     retryFinishMatch,
@@ -258,9 +298,18 @@ function AppContent() {
   const [viewerSnapshot, setViewerSnapshot] = useState<LiveMatchSnapshot | null>(() => {
     return decodeLiveMatchFromUrl()
   })
+  const [viewerCloudCode, setViewerCloudCode] = useState<string | null>(() => {
+    return extractCloudLiveCodeFromUrl()
+  })
 
   useEffect(() => {
     const handleUrlChange = () => {
+      const cloudCode = extractCloudLiveCodeFromUrl()
+      if (cloudCode) {
+        setViewerCloudCode(cloudCode)
+        setScreen('viewer')
+        return
+      }
       const snap = decodeLiveMatchFromUrl()
       if (snap) {
         setViewerSnapshot(snap)
@@ -268,26 +317,27 @@ function AppContent() {
       }
     }
 
-    if (viewerSnapshot) {
+    if (viewerSnapshot || viewerCloudCode) {
       setScreen('viewer')
     }
 
     window.addEventListener('hashchange', handleUrlChange)
     return () => window.removeEventListener('hashchange', handleUrlChange)
-  }, [viewerSnapshot, setScreen])
+  }, [viewerSnapshot, viewerCloudCode, setScreen])
 
-  // Non-blocking best-effort 7-day automatic backup check on startup (Phase 6)
-  useEffect(() => {
-    if (!loading && status === 'authenticated') {
-      void checkAndRunAutomaticBackup()
-    }
-  }, [loading, status])
+  // Startup auto-backup popup removed: Google Drive backup runs only on explicit user action in Profile.
 
   // ---------------------------------------------------------------------------
-  // Routes
+  // Routes (only the active screen element is created per render)
   // ---------------------------------------------------------------------------
 
-  const setupRoute = (
+  const openSettings = useCallback(() => setSettingsOpen(true), [])
+  const matchContextValue = useMemo(
+    () => ({ score, scoring, state: matchState }),
+    [score, scoring, matchState],
+  )
+
+  const renderSetup = () => (
     <SetupScreen
       teamOne={teamOne}
       teamTwo={teamTwo}
@@ -304,12 +354,31 @@ function AppContent() {
       startMatch={startMatch}
       message={message}
       setScreen={setScreen}
+      activeMatchSummary={
+        score && !score.inningsComplete
+          ? {
+              teamOne: teamOne || 'Host Team',
+              teamTwo: teamTwo || 'Visitor Team',
+              runs: score.runs,
+              wickets: score.wickets,
+              oversText: `${overNumber}.${ballNumber}`,
+            }
+          : null
+      }
+      onResumeMatch={() => setScreen('live')}
+      overs={overs}
+      setOvers={setOvers}
+      freeHitOnNoBall={matchRules.freeHitEnabled}
+      onToggleFreeHit={() =>
+        setMatchRules((prev) => ({ ...prev, freeHitEnabled: !prev.freeHitEnabled }))
+      }
     />
   )
 
-  const liveRoute = (
+  const renderLive = () => (
     <LiveScreen
       score={score!}
+      firstInningsScore={firstInningsScore}
       teamOne={teamOne}
       teamTwo={teamTwo}
       firstBattingHome={firstBattingHome}
@@ -321,6 +390,10 @@ function AppContent() {
       milestone={milestone}
       shareImage={shareImage}
       shareLiveUpdate={shareLiveUpdate}
+      cloudShareCode={cloudShareCode}
+      cloudStreamError={cloudStreamError}
+      onToggleCloudLive={(snap) => { void toggleCloudLive(snap) }}
+      onPublishCloudSnapshot={publishCloudSnapshotIfActive}
       setScreen={setScreen}
       maxBalls={maxBalls}
       battingRoster={matchState.battingRoster}
@@ -337,39 +410,42 @@ function AppContent() {
     />
   )
 
-  const route = (
-    <MatchRouter
-      screen={screen}
-      fallback={liveRoute}
-      routes={{
-        login: (
+  const renderCurrentRoute = () => {
+    switch (screen) {
+      case 'login':
+        return (
           <LoginScreen
             setScreen={setScreen}
             resumeScreen={matchState.recoveredScreen || (score ? 'live' : 'setup')}
           />
-        ),
-        setup: setupRoute,
-        opening: setupRoute,
-        'match-options': (
+        )
+      case 'setup':
+      case 'opening':
+        return renderSetup()
+      case 'match-options':
+        return (
           <MatchOptionsScreen
             teamOne={teamOne}
             teamTwo={teamTwo}
             overs={overs}
             teamSize={teamSize}
             lastManBatting={lastManBatting}
+            matchRules={matchRules}
             venue={venue}
             competition={competition}
             setOvers={setOvers}
             setTeamSize={setTeamSize}
             setLastManBatting={setLastManBatting}
+            setMatchRules={setMatchRules}
             setVenue={setVenue}
             setCompetition={setCompetition}
             startMatch={continueToRoster}
             setScreen={setScreen}
             message={message}
           />
-        ),
-        roster: (
+        )
+      case 'roster':
+        return (
           <PlayersScreen
             teamOne={teamOne}
             teamTwo={teamTwo}
@@ -391,15 +467,18 @@ function AppContent() {
             beginInnings={() => setScreen('opening-select')}
             setScreen={setScreen}
           />
-        ),
-        teams: <TeamsScreen matches={completedMatches} setScreen={setScreen} />,
-        players: (
+        )
+      case 'teams':
+        return <TeamsScreen matches={completedMatches} setScreen={setScreen} />
+      case 'players':
+        return (
           <PlayersStatsScreen
             matches={completedMatches}
             setScreen={setScreen}
           />
-        ),
-        'opening-select': (
+        )
+      case 'opening-select':
+        return (
           <OpeningSelectScreen
             teamOne={teamOne}
             teamTwo={teamTwo}
@@ -418,8 +497,9 @@ function AppContent() {
             playerMessage={playerMessage}
             setScreen={setScreen}
           />
-        ),
-        'innings-break': firstInningsScore ? (
+        )
+      case 'innings-break':
+        return firstInningsScore ? (
           <InningsBreakScreen
             teamOne={teamOne}
             teamTwo={teamTwo}
@@ -429,8 +509,11 @@ function AppContent() {
             startSecondInnings={startSecondInnings}
             onEndMatch={() => { void handleEndMatch() }}
           />
-        ) : undefined,
-        'second-opening': (
+        ) : (
+          renderLive()
+        )
+      case 'second-opening':
+        return (
           <SecondOpeningScreen
             teamOne={teamOne}
             teamTwo={teamTwo}
@@ -452,8 +535,9 @@ function AppContent() {
             playerMessage={playerMessage}
             setScreen={setScreen}
           />
-        ),
-        scorecard: score ? (
+        )
+      case 'scorecard':
+        return score ? (
           <ScorecardScreen
             score={score}
             firstInningsScore={firstInningsScore}
@@ -470,8 +554,11 @@ function AppContent() {
             overs={Number(overs) || 8}
             onBack={() => setScreen('live')}
           />
-        ) : undefined,
-        result: matchResult ? (
+        ) : (
+          renderLive()
+        )
+      case 'result':
+        return matchResult ? (
           <ResultScreen
             result={matchResult}
             teamOne={teamOne}
@@ -480,49 +567,121 @@ function AppContent() {
             firstInningsScore={firstInningsScore}
             score={score}
             onBack={() => setScreen('history')}
-            onPlayerOfMatch={(playerOfMatch) =>
+            onPlayerOfMatch={(playerOfMatch) => {
+              const targetMatchId = completedMatches[0]?.id
               setCompletedMatches((items) =>
                 items.map((match, index) =>
                   index === 0 ? { ...match, playerOfMatch } : match
                 )
               )
-            }
+              if (targetMatchId) {
+                void (async () => {
+                  try {
+                    const persisted = await matchRepository.getMatch(targetMatchId)
+                    if (persisted) {
+                      await matchRepository.saveMatch({
+                        ...persisted,
+                        playerOfMatch,
+                        updatedAt: new Date().toISOString(),
+                      })
+                      void syncService.syncMatch(targetMatchId)
+                    }
+                  } catch {
+                    // Best-effort persistence; in-memory state already updated
+                  }
+                })()
+              }
+            }}
             onNewMatch={startNewMatch}
+            onStartSuperOver={startSuperOver}
           />
-        ) : undefined,
-        history: (
+        ) : (
+          renderLive()
+        )
+      case 'history':
+        return (
           <HistoryScreen
             matches={completedMatches}
             onBack={() => setScreen(score ? 'live' : 'setup')}
             onImport={(matches) => setCompletedMatches(matches)}
             setScreen={setScreen}
           />
-        ),
-        profile: (
+        )
+      case 'profile':
+        return (
           <ProfileScreen
             setScreen={setScreen}
-            openSettings={() => setSettingsOpen(true)}
+            openSettings={openSettings}
             onReloadMatches={async () => {
               const persisted = await matchRepository.listMatches({ status: 'completed' })
               setCompletedMatches(persisted.map(toCompletedMatch))
             }}
           />
-        ),
-        viewer: viewerSnapshot ? (
+        )
+      case 'viewer':
+        return viewerSnapshot || viewerCloudCode ? (
           <LiveViewerScreen
             initialSnapshot={viewerSnapshot}
+            cloudShareCode={viewerCloudCode}
             onExit={() => {
-              if (typeof window !== 'undefined' && window.location.hash.startsWith('#live=')) {
+              if (
+                typeof window !== 'undefined' &&
+                (window.location.hash.startsWith('#live=') ||
+                  window.location.hash.startsWith('#live-cloud='))
+              ) {
                 window.history.replaceState(null, '', window.location.pathname)
               }
               setViewerSnapshot(null)
+              setViewerCloudCode(null)
               setScreen(score ? 'live' : 'setup')
             }}
           />
-        ) : setupRoute,
+        ) : (
+          renderSetup()
+        )
+      case 'live':
+      default:
+        return renderLive()
+    }
+  }
+
+  const routeFallback = (
+    <div
+      className="app-shell"
+      style={{
+        display: 'grid',
+        placeItems: 'center',
+        minHeight: '100vh',
+        background: 'var(--bg)',
       }}
-    />
+    >
+      <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
+        Loading…
+      </p>
+    </div>
   )
+
+  const [styleguideOpen, setStyleguideOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    return window.location.pathname === '/styleguide' || window.location.hash === '#styleguide'
+  })
+
+  if (styleguideOpen) {
+    return (
+      <div className="app-canvas">
+        <Suspense fallback={routeFallback}>
+          <StyleguideScreen
+            onExit={() => {
+              if (typeof window !== 'undefined') {
+                window.history.replaceState(null, '', '/')
+              }
+              setStyleguideOpen(false)
+            }}
+          />
+        </Suspense>
+      </div>
+    )
+  }
 
   if (loading) {
     return (
@@ -549,20 +708,18 @@ function AppContent() {
     )
   }
 
-  if (status === 'unauthenticated') {
-    return (
-      <div className="app-canvas">
-        <LoginScreen setScreen={setScreen} />
-      </div>
-    )
-  }
+  // Offline-first: open straight into Match Day without blocking on a login wall.
+  // Users can sign in or switch accounts anytime via Profile -> Sign in.
 
   return (
     <NavigationContext.Provider value={setScreen}>
-      <SettingsContext.Provider value={() => setSettingsOpen(true)}>
-        <MatchProvider value={{ score, scoring, state: matchState }}>
+      <SettingsContext.Provider value={openSettings}>
+        <MatchProvider value={matchContextValue}>
           <div className="app-canvas">
-            {route}
+            <OnboardingOverlay />
+            <Suspense fallback={routeFallback}>
+              {renderCurrentRoute()}
+            </Suspense>
 
             {/* Undo last delivery */}
             {scoring.undoPending && (
@@ -586,15 +743,17 @@ function AppContent() {
             )}
 
             {settingsOpen && (
-              <SettingsModal
-                theme={theme}
-                onThemeChange={setTheme}
-                onClose={() => setSettingsOpen(false)}
-                onReloadMatches={async () => {
-                  const persisted = await matchRepository.listMatches({ status: 'completed' })
-                  setCompletedMatches(persisted.map(toCompletedMatch))
-                }}
-              />
+              <Suspense fallback={null}>
+                <SettingsModal
+                  theme={theme}
+                  onThemeChange={setTheme}
+                  onClose={() => setSettingsOpen(false)}
+                  onReloadMatches={async () => {
+                    const persisted = await matchRepository.listMatches({ status: 'completed' })
+                    setCompletedMatches(persisted.map(toCompletedMatch))
+                  }}
+                />
+              </Suspense>
             )}
           </div>
         </MatchProvider>
@@ -605,8 +764,10 @@ function AppContent() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppContent />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </ThemeProvider>
   )
 }

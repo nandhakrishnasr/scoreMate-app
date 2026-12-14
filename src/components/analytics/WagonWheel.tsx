@@ -46,29 +46,29 @@ export function WagonWheel({ records, batters = [], title = 'Wagon Wheel' }: Wag
       const angle = (zoneMeta.angleDeg + jitter - 90) * (Math.PI / 180)
 
       let lineDist = radius * 0.55
-      let strokeColor = '#38bdf8' // 1,2,3 runs (Cyan)
-      let strokeWidth = 2.5
+      let strokeColor = '#F6F1E7' // 1,2,3 runs (Cricket Whites)
+      let strokeWidth = 2.2
 
       if (r.runs === 6) {
-        lineDist = radius * 0.98
-        strokeColor = '#c084fc' // 6 runs (Purple)
-        strokeWidth = 3.5
+        lineDist = radius * 0.96
+        strokeColor = '#FF4D5E' // 6 runs (Seam Red Bright)
+        strokeWidth = 3.2
       } else if (r.runs === 4) {
         lineDist = radius * 0.88
-        strokeColor = '#34d399' // 4 runs (Emerald)
-        strokeWidth = 3.5
+        strokeColor = '#D9B26A' // 4 runs (Pitch Ochre)
+        strokeWidth = 3.2
       } else if (r.isWicket) {
         lineDist = radius * 0.65
-        strokeColor = '#f87171' // Wicket (Red)
-        strokeWidth = 3
+        strokeColor = '#D1273B' // Wicket (Seam Red)
+        strokeWidth = 2.8
       } else if (r.runs === 0) {
         lineDist = radius * 0.32
-        strokeColor = 'rgba(148, 163, 184, 0.45)' // Dot (Muted)
+        strokeColor = '#5B6478' // Dot (Muted)
         strokeWidth = 1.5
       } else if (r.runs > 1) {
         lineDist = radius * 0.72
-        strokeColor = '#60a5fa' // 2 or 3 runs (Blue)
-        strokeWidth = 2.5
+        strokeColor = '#B8C4D8' // 2 or 3 runs
+        strokeWidth = 2.4
       }
 
       const x2 = cx + Math.cos(angle) * lineDist
@@ -152,20 +152,8 @@ export function WagonWheel({ records, batters = [], title = 'Wagon Wheel' }: Wag
           role="img"
           aria-label="Cricket ground wagon wheel visualization"
         >
-          <defs>
-            <radialGradient id="groundGrad" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#0f291e" />
-              <stop offset="85%" stopColor="#081c14" />
-              <stop offset="100%" stopColor="#040e0a" />
-            </radialGradient>
-            <radialGradient id="pitchGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(245, 158, 11, 0.25)" />
-              <stop offset="100%" stopColor="rgba(245, 158, 11, 0)" />
-            </radialGradient>
-          </defs>
-
-          {/* Outfield Grass Circle */}
-          <circle cx={cx} cy={cy} r={radius} fill="url(#groundGrad)" stroke="rgba(52, 211, 153, 0.4)" strokeWidth="3" />
+          {/* Flat Floodlight Navy Outfield Circle */}
+          <circle cx={cx} cy={cy} r={radius} fill="#0F1B2D" stroke="#D1273B" strokeWidth="2.5" strokeDasharray="6 4" />
 
           {/* 30-Yard Circle */}
           <circle
@@ -173,7 +161,7 @@ export function WagonWheel({ records, batters = [], title = 'Wagon Wheel' }: Wag
             cy={cy}
             r={innerRadius}
             fill="none"
-            stroke="rgba(255, 255, 255, 0.15)"
+            stroke="#3A4C6B"
             strokeWidth="1.5"
             strokeDasharray="4 4"
           />
@@ -201,18 +189,18 @@ export function WagonWheel({ records, batters = [], title = 'Wagon Wheel' }: Wag
                   y1={cy}
                   x2={edgeX}
                   y2={edgeY}
-                  stroke={isHovered ? 'rgba(255, 255, 255, 0.4)' : 'rgba(255, 255, 255, 0.08)'}
-                  strokeWidth={isHovered ? 2 : 1}
+                  stroke={isHovered ? '#D9B26A' : '#26385A'}
+                  strokeWidth={isHovered ? 1.8 : 1}
                 />
                 {/* Sector short label */}
                 <text
                   x={labelX}
                   y={labelY + 4}
-                  fill={isHovered ? '#34d399' : 'rgba(255, 255, 255, 0.45)'}
+                  fill={isHovered ? '#D9B26A' : '#8FA0BA'}
                   fontSize="8.5"
                   fontWeight="600"
                   textAnchor="middle"
-                  fontFamily="'Outfit', -apple-system, sans-serif"
+                  fontFamily="'DM Sans', system-ui, sans-serif"
                 >
                   {z.label.split(' ')[0]}
                 </text>
@@ -227,13 +215,13 @@ export function WagonWheel({ records, batters = [], title = 'Wagon Wheel' }: Wag
             width={20}
             height={48}
             rx={3}
-            fill="#d97706"
-            stroke="rgba(251, 191, 36, 0.8)"
-            strokeWidth="1.5"
+            fill="#D9B26A"
+            stroke="#F6F1E7"
+            strokeWidth="1.2"
           />
           {/* Batting Crease lines */}
-          <line x1={cx - 12} y1={cy - 16} x2={cx + 12} y2={cy - 16} stroke="#fef3c7" strokeWidth="1.5" />
-          <line x1={cx - 12} y1={cy + 16} x2={cx + 12} y2={cy + 16} stroke="#fef3c7" strokeWidth="1.5" />
+          <line x1={cx - 12} y1={cy - 16} x2={cx + 12} y2={cy - 16} stroke="#F6F1E7" strokeWidth="1.5" />
+          <line x1={cx - 12} y1={cy + 16} x2={cx + 12} y2={cy + 16} stroke="#F6F1E7" strokeWidth="1.5" />
 
           {/* Shot Rays */}
           {shotRays.map((shot) => (
@@ -298,7 +286,7 @@ export function WagonWheel({ records, batters = [], title = 'Wagon Wheel' }: Wag
               onMouseLeave={() => setHoveredZone(null)}
             >
               <div className="zone-card-top">
-                <span className="zone-name" style={{ color: z.color }}>{z.label}</span>
+                <span className="zone-name">{z.label}</span>
                 <span className="zone-pct">{stats.percentage}%</span>
               </div>
               <div className="zone-card-stats">

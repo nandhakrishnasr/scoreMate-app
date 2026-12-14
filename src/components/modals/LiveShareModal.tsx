@@ -2,14 +2,25 @@ import { useState, useMemo, useEffect } from 'react'
 import Icon from '../Icon.tsx'
 import type { LiveMatchSnapshot } from '../../types/match.ts'
 import { encodeLiveMatchToUrl, deliverLiveShare, shortenLiveUrl } from '../../services/liveShareService.ts'
+import { buildCloudLiveUrl } from '../../services/liveStreamCloudService.ts'
 
 export interface LiveShareModalProps {
   isOpen: boolean
   onClose: () => void
   snapshot: LiveMatchSnapshot
+  cloudShareCode?: string | null
+  cloudStreamError?: string | null
+  onToggleCloudLive?: () => void
 }
 
-export function LiveShareModal({ isOpen, onClose, snapshot }: LiveShareModalProps) {
+export function LiveShareModal({
+  isOpen,
+  onClose,
+  snapshot,
+  cloudShareCode = null,
+  cloudStreamError = null,
+  onToggleCloudLive,
+}: LiveShareModalProps) {
   const [copied, setCopied] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [shortUrl, setShortUrl] = useState<string | null>(null)
@@ -42,7 +53,8 @@ export function LiveShareModal({ isOpen, onClose, snapshot }: LiveShareModalProp
   if (!isOpen) return null
 
   const matchTitle = `${snapshot.teamOne} vs ${snapshot.teamTwo}`
-  const activeUrl = useShort && shortUrl ? shortUrl : compactUrl
+  const cloudUrl = cloudShareCode ? buildCloudLiveUrl(cloudShareCode) : null
+  const activeUrl = cloudUrl ?? (useShort && shortUrl ? shortUrl : compactUrl)
 
   async function handleShare() {
     setSharing(true)
@@ -96,6 +108,45 @@ export function LiveShareModal({ isOpen, onClose, snapshot }: LiveShareModalProp
           </button>
         </div>
 
+        {/* Real-Time Cloud Stream Control */}
+        {onToggleCloudLive && (
+          <div className="cloud-live-card">
+            <div className="cloud-live-row">
+              <div>
+                <strong style={{ display: 'block', fontSize: '13px' }}>
+                  Real-Time Cloud Stream
+                </strong>
+                <small style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>
+                  {cloudShareCode
+                    ? 'Spectators on any device receive live ball-by-ball updates.'
+                    : 'Publish to Firestore so friends see every ball automatically.'}
+                </small>
+              </div>
+              <button
+                type="button"
+                className={cloudShareCode ? 'secondary-button' : 'primary-button'}
+                style={{ width: 'auto', padding: '8px 12px', fontSize: '12px', whiteSpace: 'nowrap' }}
+                onClick={onToggleCloudLive}
+              >
+                {cloudShareCode ? 'Stop Live' : 'Go Live'}
+              </button>
+            </div>
+            {cloudShareCode && (
+              <div className="cloud-live-row">
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                  Match Code:
+                </span>
+                <span className="cloud-code-pill">{cloudShareCode}</span>
+              </div>
+            )}
+            {cloudStreamError && (
+              <p className="form-error" style={{ margin: 0, fontSize: '11px' }}>
+                {cloudStreamError}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Live Preview Card */}
         <div className="live-share-preview-card">
           <div className="preview-top">
@@ -140,22 +191,26 @@ export function LiveShareModal({ isOpen, onClose, snapshot }: LiveShareModalProp
         {/* Shorten Link Meta & Toggle */}
         <div className="live-url-meta-row">
           <span className="live-url-length-pill">
-            {activeUrl.length} characters {activeUrl.length < 40 ? '(Short)' : '(Compact)'}
+            {cloudUrl
+              ? `Real-time cloud link (${activeUrl.length} chars)`
+              : `${activeUrl.length} characters ${activeUrl.length < 40 ? '(Short)' : '(Compact)'}`}
           </span>
-          <button
-            type="button"
-            className="shorten-toggle-btn"
-            onClick={handleManualShorten}
-            disabled={isShortening}
-          >
-            {isShortening
-              ? 'Shortening... ⏳'
-              : shortUrl
-                ? useShort
-                  ? 'Switch to Direct Link'
-                  : 'Switch to Short Link ⚡'
-                : '⚡ Shorten Link'}
-          </button>
+          {!cloudUrl && (
+            <button
+              type="button"
+              className="shorten-toggle-btn"
+              onClick={handleManualShorten}
+              disabled={isShortening}
+            >
+              {isShortening
+                ? 'Shortening... ⏳'
+                : shortUrl
+                  ? useShort
+                    ? 'Switch to Direct Link'
+                    : 'Switch to Short Link ⚡'
+                  : '⚡ Shorten Link'}
+            </button>
+          )}
         </div>
 
         {/* Share Action Buttons */}

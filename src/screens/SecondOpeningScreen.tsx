@@ -1,7 +1,13 @@
 import { useState } from 'react'
-import { Header } from '../components/common/Header'
-import { SelectField } from '../components/common/SelectField'
 import { SelectionSheet } from '../components/common/SelectionSheet'
+import {
+  Card,
+  ListRow,
+  PageHeader,
+  PrimaryButton,
+  ScreenShell,
+} from '../components/ui'
+import { useSeamTheme } from '../context/ThemeContext'
 import type { Screen, SquadPlayer } from '../types/match'
 
 export interface SecondOpeningScreenProps {
@@ -39,66 +45,84 @@ export function SecondOpeningScreen({
   playerMessage,
   setScreen,
 }: SecondOpeningScreenProps) {
+  const { browsingSurface } = useSeamTheme()
   const [selecting, setSelecting] = useState<'striker' | 'nonStriker' | 'bowler' | null>(null)
   const battingTeam = firstBattingHome ? teamTwo : teamOne
   const bowlingTeam = firstBattingHome ? teamOne : teamTwo
 
-  const getLabel = (name: string, players: SquadPlayer[]) =>
-    players.find((p) => p.name === name)
-      ? `${name} · ${players.find((p) => p.name === name)?.hand}-hand`
-      : ''
+  const getLabel = (name: string, players: SquadPlayer[]) => {
+    const found = players.find((p) => p.name === name)
+    return found ? `${name} · ${found.hand}-hand` : 'Tap to choose'
+  }
 
   return (
-    <div className="app-shell second-opening-screen">
-      <Header title="Second innings" onBack={() => setScreen('innings-break')} />
-      <main className="opening-content">
-        <div className="opening-intro">
-          <span className="home-kicker">
-            {battingTeam} chase · {overs} overs
-          </span>
-          <h2>Choose the opening pair</h2>
-          <p>
-            {battingTeam} needs {battingRoster.length ? 'their target' : 'a target'} while{' '}
-            {bowlingTeam} starts with this bowler.
-          </p>
+    <ScreenShell surface={browsingSurface} focus>
+      <PageHeader title="Second innings" onBack={() => setScreen('innings-break')} />
+
+      <div className="sw-stack" style={{ gap: '4px' }}>
+        <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+          {battingTeam} chase · {overs} overs
+        </span>
+        <span className="sw-caption">
+          Select the opening chase pair and the opening bowler for {bowlingTeam}.
+        </span>
+      </div>
+
+      <Card className="sw-stack" style={{ gap: '4px' }}>
+        <span className="sw-micro" style={{ color: 'var(--muted)', marginBottom: '4px' }}>
+          Opening batters · {battingTeam}
+        </span>
+        <ListRow
+          title="Striker"
+          caption={getLabel(openingStriker, battingRoster)}
+          chevron
+          onClick={() => setSelecting('striker')}
+        />
+        <ListRow
+          title="Non-striker"
+          caption={getLabel(openingNonStriker, battingRoster)}
+          chevron
+          onClick={() => setSelecting('nonStriker')}
+        />
+      </Card>
+
+      <Card className="sw-stack" style={{ gap: '4px' }}>
+        <span className="sw-micro" style={{ color: 'var(--muted)', marginBottom: '4px' }}>
+          Opening bowler · {bowlingTeam}
+        </span>
+        <ListRow
+          title="Bowler"
+          caption={getLabel(openingBowler, bowlingRoster)}
+          chevron
+          onClick={() => setSelecting('bowler')}
+        />
+      </Card>
+
+      {playerMessage && (
+        <div
+          role="alert"
+          style={{
+            padding: '10px 14px',
+            borderRadius: '14px',
+            border: '1.5px solid var(--seam)',
+            color: 'var(--seam)',
+            fontSize: '13px',
+            fontWeight: 600,
+          }}
+        >
+          {playerMessage}
         </div>
-        <section className="opening-panel">
-          <div className="sheet-title">
-            Opening batters <span>{battingTeam}</span>
-          </div>
-          <SelectField
-            label="Striker"
-            value={getLabel(openingStriker, battingRoster)}
-            onClick={() => setSelecting('striker')}
-            placeholder="Select striker"
-          />
-          <SelectField
-            label="Non-striker"
-            value={getLabel(openingNonStriker, battingRoster)}
-            onClick={() => setSelecting('nonStriker')}
-            placeholder="Select non-striker"
-          />
-        </section>
-        <section className="opening-panel">
-          <div className="sheet-title">
-            Opening bowler <span>{bowlingTeam}</span>
-          </div>
-          <SelectField
-            label="Bowler"
-            value={getLabel(openingBowler, bowlingRoster)}
-            onClick={() => setSelecting('bowler')}
-            placeholder="Select opening bowler"
-          />
-        </section>
-        {playerMessage && <p className="form-message">{playerMessage}</p>}
-        <button className="primary-button wide-button" onClick={beginSecondInnings}>
-          Start chase <span>→</span>
-        </button>
-      </main>
+      )}
+
+      <PrimaryButton variant="primary" onClick={beginSecondInnings}>
+        Start chase →
+      </PrimaryButton>
+
       {selecting === 'striker' && (
         <SelectionSheet
           title="Select striker"
           options={battingRoster}
+          onClose={() => setSelecting(null)}
           onSelect={(name) => {
             setOpeningStriker(name)
             setSelecting(null)
@@ -109,6 +133,7 @@ export function SecondOpeningScreen({
         <SelectionSheet
           title="Select non-striker"
           options={battingRoster}
+          onClose={() => setSelecting(null)}
           onSelect={(name) => {
             setOpeningNonStriker(name)
             setSelecting(null)
@@ -119,13 +144,14 @@ export function SecondOpeningScreen({
         <SelectionSheet
           title="Select bowler"
           options={bowlingRoster}
+          onClose={() => setSelecting(null)}
           onSelect={(name) => {
             setOpeningBowler(name)
             setSelecting(null)
           }}
         />
       )}
-    </div>
+    </ScreenShell>
   )
 }
 

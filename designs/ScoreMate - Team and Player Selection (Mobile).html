@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScoreMate - Team and Player Selection (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['"DM Serif Display"', 'serif'],
+          },
+        },
+      },
+    }
+  </script>
+  <style>
+    html, body { background: #e2e8f0; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="font-sans text-slate-900 antialiased flex justify-center min-h-screen py-0 sm:py-6">
+  <div class="w-[375px] max-w-full min-h-[840px] bg-[#f8fafc] relative flex flex-col overflow-x-hidden sm:rounded-[36px] sm:shadow-2xl sm:ring-1 sm:ring-slate-300/80">
+
+    <!-- Header -->
+    <header id="header" class="sticky top-0 z-20 bg-[#f8fafc]/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-slate-200/70">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <a href="ScoreMate - Match Setup (Mobile).html" aria-label="Back" class="w-9 h-9 rounded-full bg-white ring-1 ring-slate-200 shadow-sm flex items-center justify-center text-slate-700 hover:bg-slate-50 shrink-0">
+            <i class="fa-solid fa-arrow-left text-xs"></i>
+          </a>
+          <div class="min-w-0">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 truncate">
+              Sunday League · Pitch 2 · 8 overs
+            </p>
+            <h1 class="text-[19px] font-bold tracking-tight text-slate-900 leading-tight truncate">
+              Select Playing Squad
+            </h1>
+          </div>
+        </div>
+        <button type="button" aria-label="Add new player" class="w-9 h-9 rounded-full bg-emerald-600 text-white shadow-sm flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-user-plus text-xs"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="content" class="flex-1 px-4 pt-4 pb-32 space-y-4">
+
+      <!-- Hero Squad Readiness Card -->
+      <section id="hero-squad-count" class="rounded-3xl bg-gradient-to-br from-[#059669] to-[#064e3b] text-white p-5 shadow-md">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.09em] text-emerald-200">
+              Hawks XI Selected
+            </p>
+            <div class="flex items-baseline gap-1 mt-1">
+              <span class="font-serif text-[52px] leading-none tabular-nums">6</span>
+              <span class="font-serif text-[28px] leading-none text-emerald-300">/6</span>
+            </div>
+            <p class="text-xs text-emerald-100/90 mt-1.5">
+              Opening batters &amp; captain assigned
+            </p>
+          </div>
+          <div class="text-right">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.09em] text-emerald-200">
+              Strikers CC
+            </p>
+            <p class="font-serif text-2xl leading-tight mt-0.5 tabular-nums">6/6</p>
+            <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-200 mt-0.5">
+              <i class="fa-solid fa-circle-check text-[10px]"></i>
+              Ready
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Team Switcher -->
+      <section id="team-switcher" class="bg-white rounded-2xl p-1.5 shadow-sm ring-1 ring-slate-200/80 grid grid-cols-2 gap-1.5">
+        <button type="button" class="py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5">
+          <span>Hawks XI</span>
+          <span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px]">6/6</span>
+        </button>
+        <button type="button" class="py-2.5 rounded-xl text-slate-600 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-slate-50">
+          <span>Strikers CC</span>
+          <span class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px]">6/6</span>
+        </button>
+      </section>
+
+      <!-- Player Roster List -->
+      <section id="player-list" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/80 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h2 class="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            Squad Roster · 8 Players
+          </h2>
+          <span class="text-[11px] font-semibold text-emerald-700">6 Selected</span>
+        </div>
+
+        <ul class="divide-y divide-slate-100">
+          <!-- Selected Player 1 -->
+          <li class="px-4 py-3 flex items-center justify-between gap-3 bg-emerald-50/40">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">
+                AM
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <p class="text-sm font-semibold text-slate-900 truncate">Arjun Mehta</p>
+                  <span class="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold">C</span>
+                </div>
+                <p class="text-xs text-slate-500">Right-hand · Opener</p>
+              </div>
+            </div>
+            <div class="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-check text-xs"></i>
+            </div>
+          </li>
+
+          <!-- Selected Player 2 -->
+          <li class="px-4 py-3 flex items-center justify-between gap-3 bg-emerald-50/40">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
+                RK
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-slate-900 truncate">Ravi Kumar</p>
+                <p class="text-xs text-slate-500">Left-hand · Opener</p>
+              </div>
+            </div>
+            <div class="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-check text-xs"></i>
+            </div>
+          </li>
+
+          <!-- Selected Player 3 -->
+          <li class="px-4 py-3 flex items-center justify-between gap-3 bg-emerald-50/40">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-indigo-100 text-indigo-800 font-bold text-xs flex items-center justify-center shrink-0">
+                DN
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-slate-900 truncate">Dev Nair</p>
+                <p class="text-xs text-slate-500">All-rounder · WK</p>
+              </div>
+            </div>
+            <div class="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-check text-xs"></i>
+            </div>
+          </li>
+
+          <!-- Selected Player 4 -->
+          <li class="px-4 py-3 flex items-center justify-between gap-3 bg-emerald-50/40">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
+                SP
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-slate-900 truncate">Siddharth Patel</p>
+                <p class="text-xs text-slate-500">Right-hand · Medium Pace</p>
+              </div>
+            </div>
+            <div class="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-check text-xs"></i>
+            </div>
+          </li>
+
+          <!-- Selected Player 5 -->
+          <li class="px-4 py-3 flex items-center justify-between gap-3 bg-emerald-50/40">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
+                VJ
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-slate-900 truncate">Vikram Joshi</p>
+                <p class="text-xs text-slate-500">Off-spin · Middle Order</p>
+              </div>
+            </div>
+            <div class="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-check text-xs"></i>
+            </div>
+          </li>
+
+          <!-- Selected Player 6 -->
+          <li class="px-4 py-3 flex items-center justify-between gap-3 bg-emerald-50/40">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                MR
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-slate-900 truncate">Manish Rao</p>
+                <p class="text-xs text-slate-500">Left-arm Fast</p>
+              </div>
+            </div>
+            <div class="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-check text-xs"></i>
+            </div>
+          </li>
+
+          <!-- Unselected Bench Player 7 -->
+          <li class="px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-500 font-bold text-xs flex items-center justify-center shrink-0">
+                KD
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-medium text-slate-600 truncate">Kabir Deshmukh</p>
+                <p class="text-xs text-slate-400">Right-hand · Bench</p>
+              </div>
+            </div>
+            <div class="w-7 h-7 rounded-full bg-white ring-1 ring-slate-300 shrink-0"></div>
+          </li>
+        </ul>
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom Action Area -->
+    <footer id="footer" class="sticky bottom-0 z-20 bg-white/95 backdrop-blur-sm border-t border-slate-200/80 px-4 pt-3 pb-5">
+      <div class="flex items-center justify-between text-xs text-slate-500 mb-2.5">
+        <span>Openers: <strong class="text-slate-900">Arjun, Ravi</strong></span>
+        <span>Bowler: <strong class="text-slate-900">Karan</strong></span>
+      </div>
+      <a href="ScoreMate - Live Scoring (Mobile).html" class="w-full h-12 rounded-2xl bg-gradient-to-r from-[#059669] to-[#064e3b] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm hover:opacity-95">
+        <i class="fa-solid fa-play text-xs"></i>
+        Start Live Scoring
+      </a>
+    </footer>
+
+  </div>
+</body>
+</html>

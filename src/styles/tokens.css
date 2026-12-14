@@ -1,0 +1,178 @@
+/* ============================================================================
+   SCOREMATE DESIGN SYSTEM — "SEAM & WHITES" TOKENS (Single Source of Truth)
+   Cricket whites (#F6F1E7) + Floodlight navy (#0F1B2D) + Ball red (#D1273B)
+   + Pitch ochre (#D9B26A). Barlow Condensed 600/700 + DM Sans 400-700.
+   Flat color blocks and dashed seam lines only. Zero glows, blurs, or shadows.
+   ============================================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  /* --- Cream Surface Palette --- */
+  --cream: #F6F1E7;
+  --paper: #FFFDF8;
+  --navy: #0F1B2D;
+  --muted: #5B6478;
+  --line: #E7DFCD;
+  --seam: #D1273B;
+  --seam-40: rgba(209, 39, 59, 0.4);
+  --seam-bright: #FF4D5E;
+  --ochre: #D9B26A;
+  --ochre-ink: #3A2E12;
+  --win: #2E7D4F;
+  --tint-blue: #DCE8F5;
+  --tint-sand: #EFE6D2;
+  --avatar-sand: #E8E0CC;
+  --avatar-blue: #DCE8F5;
+
+  /* --- Navy ("Floodlight") Surface Palette --- */
+  --nv-bg: #0F1B2D;
+  --nv-card: #162540;
+  --nv-tile: #1C2C47;
+  --nv-track: #26385A;
+  --nv-line: #3A4C6B;
+  --nv-muted: #8FA0BA;
+  --nv-text: #F6F1E7;
+  --six: #E5384A;
+
+  /* --- Scrim --- */
+  --scrim: rgba(15, 27, 45, 0.6);
+
+  /* --- Typography --- */
+  --font-display: 'Barlow Condensed', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --text-page-title: 38px;
+  --text-flip-digit: 46px;
+  --text-flip-digit-sm: 30px;
+  --text-score-line: 40px;
+  --text-big-stat: 34px;
+  --text-keypad: 30px;
+  --text-card-title: 16px;
+  --text-body: 14px;
+  --text-caption: 12px;
+  --text-micro: 11px;
+
+  /* --- Shape & Radii --- */
+  --radius-hero: 28px;
+  --radius-card: 24px;
+  --radius-sheet: 30px;
+  --radius-keypad: 20px;
+  --radius-btn-sm: 16px;
+  --radius-field: 16px;
+  --radius-pill: 999px;
+  --radius-circle: 50%;
+
+  /* --- Spacing (4px base) --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-gap: 10px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-screen: 18px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* --- Elevation (None: flat color blocks + seam lines only) --- */
+  --elevation-none: none;
+
+  /* --- Motion --- */
+  --duration-fast: 150ms;
+  --duration-flip: 180ms;
+  --duration-base: 250ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* --- Dashed Seam Borders --- */
+  --seam-divider: 2px dashed var(--seam-40);
+  --seam-primary: 2px dashed var(--seam);
+
+  /* --- Touch Targets --- */
+  --touch-min: 44px;
+
+  /* --- Active Surface Resolution (Default: Cream) --- */
+  color-scheme: light;
+  --surface-bg: var(--cream);
+  --surface-card: var(--paper);
+  --surface-tile: var(--cream);
+  --surface-track: var(--line);
+  --surface-line: var(--line);
+  --surface-text: var(--navy);
+  --surface-muted: var(--muted);
+  --surface-accent: var(--seam);
+  --surface-focus: var(--seam);
+
+  /* --- Compatibility Bridge (keeps existing screens readable during migration) --- */
+  --bg: var(--surface-bg);
+  --card: var(--surface-card);
+  --ink: var(--navy);
+  --muted-on-ink: var(--nv-muted);
+  --accent: var(--seam);
+  --accent-ink: #FFFFFF;
+  --track: var(--line);
+  --divider: var(--line);
+  --ink-2: var(--nv-card);
+  --loss: var(--seam);
+  --loss-text: var(--seam);
+  --tint-blue-text: var(--navy);
+  --tint-sand-text: var(--ochre-ink);
+}
+
+/* Cream surface explicit scope */
+:root[data-surface='cream'],
+[data-surface='cream'] {
+  color-scheme: light;
+  --surface-bg: var(--cream);
+  --surface-card: var(--paper);
+  --surface-tile: var(--cream);
+  --surface-track: var(--line);
+  --surface-line: var(--line);
+  --surface-text: var(--navy);
+  --surface-muted: var(--muted);
+  --surface-accent: var(--seam);
+  --surface-focus: var(--seam);
+  --bg: var(--cream);
+  --card: var(--paper);
+}
+
+/* Navy ("Floodlight") surface scope — Live scoring & Floodlight browsing */
+:root[data-surface='navy'],
+[data-surface='navy'] {
+  color-scheme: dark;
+  --surface-bg: var(--nv-bg);
+  --surface-card: var(--nv-card);
+  --surface-tile: var(--nv-tile);
+  --surface-track: var(--nv-track);
+  --surface-line: var(--nv-line);
+  --surface-text: var(--nv-text);
+  --surface-muted: var(--nv-muted);
+  --surface-accent: var(--seam-bright);
+  --surface-focus: var(--seam-bright);
+  --bg: var(--nv-bg);
+  --card: var(--nv-card);
+}
+
+/* Tabular numerals helper */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus ring (2px --seam on cream, 2px --seam-bright on navy) */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--surface-focus) !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

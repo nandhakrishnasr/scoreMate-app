@@ -1,9 +1,17 @@
 import { useState } from 'react'
-import { Header } from '../components/common/Header'
 import { InningsCharts } from '../components/scoring/InningsCharts'
+import { PosterModal } from '../components/modals/PosterModal'
+import {
+  Card,
+  HeroCard,
+  PageHeader,
+  PrimaryButton,
+  ScreenShell,
+  SelectField,
+} from '../components/ui'
+import { useSeamTheme } from '../context/ThemeContext'
 import type { MatchResult, PlayerOfMatch, ScoreState } from '../types/match'
 import { downloadScorecard } from '../services/exportService'
-import { PosterModal } from '../components/modals/PosterModal'
 
 export interface ResultScreenProps {
   result: MatchResult
@@ -14,6 +22,7 @@ export interface ResultScreenProps {
   score: ScoreState | null
   onPlayerOfMatch: (player: PlayerOfMatch) => void
   onNewMatch: () => void
+  onStartSuperOver?: () => void
   onBack?: () => void
 }
 
@@ -26,42 +35,59 @@ export function ResultScreen({
   score,
   onPlayerOfMatch,
   onNewMatch,
+  onStartSuperOver,
   onBack,
 }: ResultScreenProps) {
+  const { browsingSurface } = useSeamTheme()
   const firstTeam = firstBattingHome ? teamOne : teamTwo
   const secondTeam = firstBattingHome ? teamTwo : teamOne
   const firstScore = firstInningsScore?.runs ?? 0
   const secondScore = score?.runs ?? 0
-  const playerCandidates = [
-    ...(firstInningsScore?.battingStats ?? []).map((player) => ({
-      name: player.name,
-      runs: player.runs,
-      wickets: 0,
-      team: firstTeam,
-      reason: `${player.runs} runs`,
-    })),
-    ...(score?.battingStats ?? []).map((player) => ({
-      name: player.name,
-      runs: player.runs,
-      wickets: 0,
-      team: secondTeam,
-      reason: `${player.runs} runs`,
-    })),
-    ...(firstInningsScore?.bowlerStats ?? []).map((bowler) => ({
-      name: bowler.name,
-      runs: 0,
-      wickets: bowler.wickets,
-      team: secondTeam,
-      reason: `${bowler.wickets} wickets`,
-    })),
-    ...(score?.bowlerStats ?? []).map((bowler) => ({
-      name: bowler.name,
-      runs: 0,
-      wickets: bowler.wickets,
-      team: firstTeam,
-      reason: `${bowler.wickets} wickets`,
-    })),
-  ]
+
+  const candidateMap = new Map<
+    string,
+    { name: string; runs: number; wickets: number; team: string }
+  >()
+  const addCandidate = (
+    name: string,
+    team: string,
+    runs: number,
+    wickets: number,
+  ) => {
+    const trimmed = name.trim()
+    if (!trimmed || trimmed === 'Choose next batter') return
+    const key = `${team}::${trimmed}`
+    const existing = candidateMap.get(key)
+    if (existing) {
+      existing.runs += runs
+      existing.wickets += wickets
+    } else {
+      candidateMap.set(key, { name: trimmed, runs, wickets, team })
+    }
+  }
+  for (const player of firstInningsScore?.battingStats ?? []) {
+    addCandidate(player.name, firstTeam, player.runs, 0)
+  }
+  for (const player of score?.battingStats ?? []) {
+    addCandidate(player.name, secondTeam, player.runs, 0)
+  }
+  for (const bowler of firstInningsScore?.bowlerStats ?? []) {
+    addCandidate(bowler.name, secondTeam, 0, bowler.wickets)
+  }
+  for (const bowler of score?.bowlerStats ?? []) {
+    addCandidate(bowler.name, firstTeam, 0, bowler.wickets)
+  }
+  const playerCandidates = Array.from(candidateMap.values()).map((candidate) => {
+    const parts: string[] = []
+    if (candidate.runs > 0) parts.push(`${candidate.runs} runs`)
+    if (candidate.wickets > 0) {
+      parts.push(`${candidate.wickets} ${candidate.wickets === 1 ? 'wicket' : 'wickets'}`)
+    }
+    return {
+      ...candidate,
+      reason: parts.join(' & ') || '0 runs',
+    }
+  })
   const manOfMatch = playerCandidates
     .filter((player) => player.runs > 0 || player.wickets > 0)
     .sort(
@@ -70,6 +96,7 @@ export function ResultScreen({
         b.wickets - a.wickets ||
         b.runs - a.runs,
     )[0]
+
   const [selectedPlayer, setSelectedPlayer] = useState(manOfMatch?.name ?? '')
   const [playerOfMatchSaved, setPlayerOfMatchSaved] = useState(false)
   const [showPosterModal, setShowPosterModal] = useState(false)
@@ -77,7 +104,7 @@ export function ResultScreen({
     playerCandidates.find((player) => player.name === selectedPlayer) ?? manOfMatch
 
   function handleDownloadScorecard() {
-    downloadScorecard({
+    void downloadScorecard({
       result,
       teamOne,
       teamTwo,
@@ -88,113 +115,145 @@ export function ResultScreen({
     })
   }
 
+  const headline =
+    result.winner === 'Match Drawn' || result.winner === 'Match Tied'
+      ? result.winner
+      : `${result.winner} won`
+
   return (
-    <div className="app-shell result-screen">
-      <Header title="Match result" onBack={onBack} />
-      <main className="result-content">
-        <span className="home-kicker">Match Complete</span>
-        <div className="result-icon">✓</div>
-        <h2>{result.winner === 'Match Drawn' ? result.winner : `${result.winner} won`}</h2>
-        {result.margin && <p>by {result.margin}</p>}
-        <section className="match-summary">
-          <span>Match summary</span>
-          <div>
-            <strong>{firstTeam}</strong>
-            <b>
-              {firstScore}/{firstInningsScore?.wickets ?? 0}
-            </b>
-            <small>
-              {firstInningsScore
-                ? `${Math.floor(firstInningsScore.balls / 6)}.${firstInningsScore.balls % 6} overs`
-                : ''}
-            </small>
+    <ScreenShell surface={browsingSurface} focus>
+      <PageHeader title="Match result" onBack={onBack} />
+
+      {/* Navy Result HeroCard */}
+      <HeroCard className="sw-stack" style={{ gap: '12px' }}>
+        <span className="sw-micro" style={{ color: 'var(--seam-bright)' }}>
+          MATCH COMPLETE
+        </span>
+        <div>
+          <strong className="sw-display" style={{ fontSize: '40px', color: 'var(--nv-text)', display: 'block' }}>
+            {headline}
+          </strong>
+          {result.margin && (
+            <span className="sw-caption" style={{ fontSize: '14px' }}>
+              by {result.margin}
+            </span>
+          )}
+        </div>
+
+        <div style={{ height: '1px', background: 'var(--nv-line)' }} />
+
+        <div className="sw-stack" style={{ gap: '6px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--nv-text)' }}>
+              {firstTeam}
+            </span>
+            <span className="sw-display" style={{ fontSize: '28px', color: 'var(--nv-text)' }}>
+              {firstScore}/{firstInningsScore?.wickets ?? 0}{' '}
+              <span style={{ fontFamily: 'var(--font-body)', fontSize: '12px', color: 'var(--nv-muted)', fontWeight: 500 }}>
+                ({firstInningsScore ? `${Math.floor(firstInningsScore.balls / 6)}.${firstInningsScore.balls % 6}` : '0.0'} ov)
+              </span>
+            </span>
           </div>
-          <div>
-            <strong>{secondTeam}</strong>
-            <b>
-              {secondScore}/{score?.wickets ?? 0}
-            </b>
-            <small>
-              {score
-                ? `${Math.floor(score.balls / 6)}.${score.balls % 6} overs`
-                : ''}
-            </small>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--nv-text)' }}>
+              {secondTeam}
+            </span>
+            <span className="sw-display" style={{ fontSize: '28px', color: 'var(--nv-text)' }}>
+              {secondScore}/{score?.wickets ?? 0}{' '}
+              <span style={{ fontFamily: 'var(--font-body)', fontSize: '12px', color: 'var(--nv-muted)', fontWeight: 500 }}>
+                ({score ? `${Math.floor(score.balls / 6)}.${score.balls % 6}` : '0.0'} ov)
+              </span>
+            </span>
           </div>
-        </section>
-        <InningsCharts
-          firstInningsScore={firstInningsScore}
-          secondInningsScore={score}
-          firstTeam={firstTeam}
-          secondTeam={secondTeam}
-        />
-        {playerCandidates.length > 0 && (
-          <section className="player-award-picker">
-            <span className="section-kicker">Player of the Match</span>
-            <select
-              value={selectedPlayer}
-              onChange={(event) => {
-                setSelectedPlayer(event.target.value)
-                setPlayerOfMatchSaved(false)
+        </div>
+      </HeroCard>
+
+      {result.winner === 'Match Tied' && onStartSuperOver && (
+        <Card variant="dashed-seam" className="sw-stack" style={{ gap: '8px' }}>
+          <span className="sw-micro" style={{ color: 'var(--seam)' }}>
+            TIE-BREAKER
+          </span>
+          <strong style={{ fontSize: '16px' }}>Scores are level — play a Super Over</strong>
+          <span className="sw-caption">1 over per side · 2 wickets max · {secondTeam} bats first.</span>
+          <PrimaryButton variant="primary" onClick={onStartSuperOver}>
+            Play Super Over
+          </PrimaryButton>
+        </Card>
+      )}
+
+      {/* Suggested Player of the Match (Ochre Highlight Card) */}
+      {manOfMatch && (
+        <Card variant="tint-ochre" className="sw-stack" style={{ gap: '4px' }}>
+          <span className="sw-micro" style={{ color: 'var(--ochre-ink)' }}>
+            SUGGESTED PLAYER OF THE MATCH
+          </span>
+          <strong className="sw-display" style={{ fontSize: '30px', color: 'var(--ochre-ink)' }}>
+            {manOfMatch.name}
+          </strong>
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ochre-ink)' }}>
+            {manOfMatch.team} · {manOfMatch.reason}
+          </span>
+        </Card>
+      )}
+
+      {/* Player of the Match Picker */}
+      {playerCandidates.length > 0 && (
+        <Card className="sw-stack" style={{ gap: '10px' }}>
+          <SelectField
+            label="Player of the Match"
+            value={selectedPlayer}
+            onChange={(event) => {
+              setSelectedPlayer(event.target.value)
+              setPlayerOfMatchSaved(false)
+            }}
+          >
+            {playerCandidates
+              .filter((player) => player.runs > 0 || player.wickets > 0)
+              .map((player) => (
+                <option key={`${player.team}-${player.name}`} value={player.name}>
+                  {player.name} · {player.reason}
+                </option>
+              ))}
+          </SelectField>
+          {selectedPlayerData && (
+            <PrimaryButton
+              variant="ink"
+              size="small"
+              onClick={() => {
+                onPlayerOfMatch({
+                  name: selectedPlayerData.name,
+                  team: selectedPlayerData.team,
+                  reason: selectedPlayerData.reason,
+                })
+                setPlayerOfMatchSaved(true)
               }}
             >
-              {playerCandidates
-                .filter((player) => player.runs > 0 || player.wickets > 0)
-                .map((player) => (
-                  <option key={`${player.team}-${player.name}`} value={player.name}>
-                    {player.name} · {player.reason}
-                  </option>
-                ))}
-            </select>
-            {selectedPlayerData && (
-              <>
-                <small>
-                  {selectedPlayerData.team} · {selectedPlayerData.reason}
-                </small>
-                <button
-                  className="primary-button wide-button"
-                  onClick={() => {
-                    onPlayerOfMatch({
-                      name: selectedPlayerData.name,
-                      team: selectedPlayerData.team,
-                      reason: selectedPlayerData.reason,
-                    })
-                    setPlayerOfMatchSaved(true)
-                  }}
-                >
-                  {playerOfMatchSaved
-                    ? 'Player of the Match saved'
-                    : 'Save Player of the Match'}
-                </button>
-              </>
-            )}
-          </section>
-        )}
-        {manOfMatch && (
-          <section className="man-of-match">
-            <span>Suggested Player of the Match</span>
-            <strong>{manOfMatch.name}</strong>
-            <small>
-              {manOfMatch.team} · {manOfMatch.reason}
-            </small>
-          </section>
-        )}
-        <button
-          type="button"
-          className="secondary-button wide-button poster-trigger-btn"
-          onClick={() => setShowPosterModal(true)}
-        >
-          <span>🎨</span> Share Match Posters (Story/WhatsApp)
-        </button>
-        <button
-          className="primary-button wide-button"
-          onClick={handleDownloadScorecard}
-        >
-          Download scorecard PDF <span>↓</span>
-        </button>
-        <button className="secondary-button wide-button" onClick={onNewMatch}>
-          New match <span>↗</span>
-        </button>
-      </main>
+              {playerOfMatchSaved ? 'Player of the Match saved' : 'Save Player of the Match'}
+            </PrimaryButton>
+          )}
+        </Card>
+      )}
+
+      {/* Analytics Charts */}
+      <InningsCharts
+        firstInningsScore={firstInningsScore}
+        secondInningsScore={score}
+        firstTeam={firstTeam}
+        secondTeam={secondTeam}
+      />
+
+      {/* Action Buttons */}
+      <div className="sw-stack" style={{ gap: '8px' }}>
+        <PrimaryButton variant="primary" onClick={handleDownloadScorecard}>
+          Download scorecard PDF
+        </PrimaryButton>
+        <PrimaryButton variant="secondary" onClick={() => setShowPosterModal(true)}>
+          Share match posters
+        </PrimaryButton>
+        <PrimaryButton variant="ghost" onClick={onNewMatch}>
+          New match
+        </PrimaryButton>
+      </div>
 
       <PosterModal
         isOpen={showPosterModal}
@@ -215,7 +274,7 @@ export function ResultScreen({
             : null
         }
       />
-    </div>
+    </ScreenShell>
   )
 }
 

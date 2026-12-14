@@ -5,7 +5,6 @@ import { NavigationContext } from '../../context/NavigationContext.ts'
 import { AuthContext } from '../../context/AuthContext'
 import { firebaseAuth } from '../../services/firebase.ts'
 import { syncService, type SyncState, type SyncDetails } from '../../services/syncService.ts'
-import { getInitials } from '../../services/imageService.ts'
 import { formatFirebaseUser, type AuthUser } from '../../types/auth.ts'
 import { isOfflineGuestActive } from '../../services/authService.ts'
 
@@ -17,6 +16,10 @@ export interface HeaderProps {
   onProfileClick?: () => void
   hideBrand?: boolean
   showProfileAvatar?: boolean
+  chipText?: ReactNode
+  chipTone?: 'white' | 'ink'
+  onChipClick?: () => void
+  showSyncChip?: boolean
 }
 
 export function Header({
@@ -24,11 +27,12 @@ export function Header({
   onBack,
   action,
   onAction,
-  onProfileClick,
-  hideBrand = false,
-  showProfileAvatar = false,
+  chipText,
+  chipTone = 'white',
+  onChipClick,
+  showSyncChip = false,
 }: HeaderProps) {
-  const navigate = useContext(NavigationContext)
+  useContext(NavigationContext)
   const authContext = useContext(AuthContext)
   const [syncState, setSyncState] = useState<SyncState>(syncService.getSyncState())
   const [syncDetails, setSyncDetails] = useState<SyncDetails>(() => syncService.getSyncDetails())
@@ -62,95 +66,78 @@ export function Header({
     }
   }, [])
 
-  function handleProfileTap() {
-    if (onProfileClick) {
-      onProfileClick()
-    } else if (navigate) {
-      navigate('profile')
-    }
-  }
-
   const authUser = authContext?.user ?? localAuthUser
   const isGuest = !authUser || authUser.isAnonymous || authUser.isOfflineGuest
-  const hasPhoto = Boolean(authUser?.photoURL)
-  const hasInitials = Boolean(!isGuest && authUser?.displayName)
   const isOnlineAuth = Boolean(authUser && !isGuest)
 
+  const syncLabel =
+    syncState === 'syncing'
+      ? 'Syncing'
+      : syncState === 'offline'
+        ? 'Offline'
+        : syncState === 'error'
+          ? 'Sync error'
+          : isOnlineAuth
+            ? 'Synced'
+            : 'Local'
+
   return (
-    <header className="topbar">
-      {onBack ? (
-        <button className="icon-button" onClick={onBack} aria-label="Go back">
-          <Icon name="chevron-left" variant="white" size={24} label="Go back" />
-        </button>
-      ) : hideBrand ? null : (
-        <div className="brand-mark">
-          <img
-            src="/scoremate.png"
-            alt="ScoreMate"
-            className="brand-logo"
-          />
-          <span className="brand-status-dot" />
-        </div>
-      )}
-      <h1>{title}</h1>
-      <div className="top-actions">
-        {isOnlineAuth && (
+    <header className="sm-header topbar">
+      <div className="sm-header__left">
+        {onBack && (
           <button
             type="button"
-            className={`sync-indicator-btn sync-${syncState}`}
+            className="sm-back-btn"
+            onClick={onBack}
+            aria-label="Go back"
+          >
+            <Icon name="chevron-left" size={20} />
+          </button>
+        )}
+        <h1 className="sm-header__title">{title}</h1>
+      </div>
+
+      <div className="sm-header__right">
+        {chipText !== undefined ? (
+          onChipClick ? (
+            <button
+              type="button"
+              className={`sm-header-chip sm-header-chip--${chipTone} tabular-nums`}
+              onClick={onChipClick}
+            >
+              {chipText}
+            </button>
+          ) : (
+            <span className={`sm-header-chip sm-header-chip--${chipTone} tabular-nums`}>
+              {chipText}
+            </span>
+          )
+        ) : showSyncChip ? (
+          <button
+            type="button"
+            className="sm-header-chip sm-header-chip--white"
             onClick={() => {
               if (syncState === 'error' && syncDetails.lastError) {
                 console.error('[SyncIndicator] Last sync error:', syncDetails.lastError)
               }
-              void syncService.syncAll()
+              if (isOnlineAuth) {
+                void syncService.syncAll()
+              }
             }}
-            title={
-              syncState === 'error' && syncDetails.lastError
-                ? `Sync error: ${syncDetails.lastError}. Tap to retry.`
-                : `Cloud sync: ${syncState}. Tap to sync now.`
-            }
-            aria-label={`Sync state: ${syncState}`}
+            aria-label={`Sync status: ${syncLabel}`}
           >
-            <span className={`sync-dot sync-dot-${syncState}`} />
-            <span className="sync-label">
-              {syncState === 'syncing'
-                ? 'Syncing'
-                : syncState === 'offline'
-                  ? 'Offline'
-                  : syncState === 'error'
-                    ? 'Sync error'
-                    : 'Synced'}
-            </span>
+            {syncLabel}
           </button>
-        )}
-        {action && (
-          <button className="icon-button" onClick={onAction} aria-label="Open scorecard">
-            <Icon name="document" variant="white" size={24} label="Open scorecard" />
-          </button>
-        )}
-        {showProfileAvatar && (
+        ) : null}
+
+        {action && onAction && (
           <button
             type="button"
-            className="header-avatar-button"
-            onClick={handleProfileTap}
-            aria-label="User profile"
-            title={authUser?.displayName || (isGuest ? 'Guest Player' : 'User profile')}
+            className="sm-header-chip sm-header-chip--white"
+            onClick={onAction}
+            aria-label={action}
           >
-            {hasPhoto ? (
-              <img
-                src={authUser!.photoURL!}
-                alt={authUser!.displayName || 'User profile'}
-                className="header-avatar-img"
-              />
-            ) : hasInitials ? (
-              <span className="header-avatar-initials">
-                {getInitials(authUser!.displayName)}
-              </span>
-            ) : (
-              <span className="header-avatar-guest" aria-hidden="true">
-                <Icon name="user" size={18} />
-              </span>
-            )}
+            {action}
           </button>
         )}
       </div>
@@ -159,4 +146,3 @@ export function Header({
 }
 
 export default Header
-

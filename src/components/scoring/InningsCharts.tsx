@@ -11,6 +11,7 @@ import {
 import type { ScoreState } from '../../types/match.ts'
 import { WagonWheel } from '../analytics/WagonWheel.tsx'
 import { PitchHeatmap } from '../analytics/PitchHeatmap.tsx'
+import { SegmentedControl } from '../ui/index.tsx'
 import { synthesizeBallTrackingIfEmpty } from '../../services/wagonWheelService.ts'
 
 export interface InningsChartsProps {
@@ -144,6 +145,7 @@ export function InningsCharts({
   const currentInningsScore =
     activeInnings === 1 ? firstInningsScore : (secondInningsScore || firstInningsScore)
   const currentTeamName = activeInnings === 1 ? firstTeam : secondTeam
+  const currentBowlingTeamName = activeInnings === 1 ? secondTeam : firstTeam
 
   const currentBallRecords = useMemo(() => {
     return synthesizeBallTrackingIfEmpty(currentInningsScore)
@@ -199,54 +201,28 @@ export function InningsCharts({
       {isExpanded && (
         <div className="analytics-collapsible-body">
           {/* Tab Buttons */}
-          <div className="analytics-tab-bar" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'worm'}
-              className={`analytics-tab-btn ${activeTab === 'worm' ? 'active' : ''}`}
-              onClick={() => setActiveTab('worm')}
-            >
-              📈 Run Rate
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'wagon_wheel'}
-              className={`analytics-tab-btn ${activeTab === 'wagon_wheel' ? 'active' : ''}`}
-              onClick={() => setActiveTab('wagon_wheel')}
-            >
-              🎯 Wagon Wheel
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'pitch_map'}
-              className={`analytics-tab-btn ${activeTab === 'pitch_map' ? 'active' : ''}`}
-              onClick={() => setActiveTab('pitch_map')}
-            >
-              📍 Pitch Map
-            </button>
-          </div>
+          <SegmentedControl<AnalyticsTab>
+            ariaLabel="Match analytics view"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { value: 'worm', label: 'Run Rate' },
+              { value: 'wagon_wheel', label: 'Wagon Wheel' },
+              { value: 'pitch_map', label: 'Pitch Map' },
+            ]}
+          />
 
           {/* Innings Switcher for Visual Tabs */}
           {(activeTab === 'wagon_wheel' || activeTab === 'pitch_map') && secondInningsScore && (
-            <div className="analytics-innings-switcher">
-              <button
-                type="button"
-                className={`innings-switch-pill ${activeInnings === 1 ? 'active' : ''}`}
-                onClick={() => setActiveInnings(1)}
-              >
-                1st Innings ({firstTeam})
-              </button>
-              <button
-                type="button"
-                className={`innings-switch-pill ${activeInnings === 2 ? 'active' : ''}`}
-                onClick={() => setActiveInnings(2)}
-              >
-                2nd Innings ({secondTeam})
-              </button>
-            </div>
+            <SegmentedControl<'1' | '2'>
+              ariaLabel="Select innings"
+              value={String(activeInnings) as '1' | '2'}
+              onChange={(v) => setActiveInnings(v === '1' ? 1 : 2)}
+              options={[
+                { value: '1', label: `1st · ${firstTeam}` },
+                { value: '2', label: `2nd · ${secondTeam}` },
+              ]}
+            />
           )}
 
           {/* Tab 1: Manhattan & Worm Line Charts */}
@@ -275,7 +251,7 @@ export function InningsCharts({
                         <YAxis stroke="var(--chart-axis, rgba(255,255,255,0.45))" fontSize={10} />
                         <Tooltip
                           contentStyle={{
-                            backgroundColor: 'var(--surface-card, #0f172a)',
+                            backgroundColor: 'var(--surface-modal, #0e141c)',
                             borderColor: 'var(--line, rgba(255,255,255,0.12))',
                             color: 'var(--text-primary, #f8fafc)',
                             borderRadius: '8px',
@@ -329,7 +305,7 @@ export function InningsCharts({
                         <YAxis stroke="var(--chart-axis, rgba(255,255,255,0.45))" fontSize={10} />
                         <Tooltip
                           contentStyle={{
-                            backgroundColor: 'var(--surface-card, #0f172a)',
+                            backgroundColor: 'var(--surface-modal, #0e141c)',
                             borderColor: 'var(--line, rgba(255,255,255,0.12))',
                             color: 'var(--text-primary, #f8fafc)',
                             borderRadius: '8px',
@@ -388,7 +364,7 @@ export function InningsCharts({
             <PitchHeatmap
               records={currentBallRecords}
               bowlers={currentBowlers}
-              title={`Pitch Length Heatmap · ${currentTeamName} Bowlers`}
+              title={`Pitch Length Heatmap · ${currentBowlingTeamName} Bowlers`}
             />
           )}
         </div>

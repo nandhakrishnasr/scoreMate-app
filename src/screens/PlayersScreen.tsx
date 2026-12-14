@@ -1,10 +1,21 @@
 import { useState } from 'react'
-import Icon from '../components/Icon'
-import { Choice } from '../components/common/Choice'
-import { FieldLabel } from '../components/common/FieldLabel'
-import { Header } from '../components/common/Header'
+import {
+  Avatar,
+  BottomSheet,
+  Card,
+  Chip,
+  ListRow,
+  PageHeader,
+  PrimaryButton,
+  ScreenShell,
+  SegmentedControl,
+  TextField,
+  Toggle,
+} from '../components/ui'
+import { useSeamTheme } from '../context/ThemeContext'
 import { validatePlayerName, validateSquadsReady } from '../utils/validation'
 import { getPreviousSquadForTeam } from '../services/squadService'
+import { getInitials } from '../services/statsService'
 import type { Screen, SquadPlayer } from '../types/match'
 
 export interface PlayersScreenProps {
@@ -30,29 +41,30 @@ export interface PlayersScreenProps {
 }
 
 export function PlayersScreen(props: PlayersScreenProps) {
+  const { browsingSurface } = useSeamTheme()
   const teamLimit = Number(props.teamSize) || 11
+  const homeTeam = props.teamOne || 'Host Team'
+  const visitorTeam = props.teamTwo || 'Visitor Team'
 
   const [playerTeam, setPlayerTeam] = useState<'home' | 'visitor' | null>(null)
   const [editingPlayer, setEditingPlayer] = useState<{ team: 'home' | 'visitor'; index: number } | null>(null)
   const [playerDraft, setPlayerDraft] = useState('')
   const [playerHand, setPlayerHand] = useState<'Right' | 'Left'>('Right')
+  const [playerCommon, setPlayerCommon] = useState(false)
   const [playerMessage, setPlayerMessage] = useState('')
   const [isPulling, setIsPulling] = useState<'home' | 'visitor' | null>(null)
   const [squadNotice, setSquadNotice] = useState<{
     team: 'home' | 'visitor'
-    type: 'success' | 'info'
     text: string
   } | null>(null)
 
   function handleBeginInnings() {
-    const homeTeam = props.teamOne || 'Host Team'
-    const visitorTeam = props.teamTwo || 'Visitor Team'
     const ready = validateSquadsReady(
       props.homePlayers,
       props.visitorPlayers,
       teamLimit,
       homeTeam,
-      visitorTeam
+      visitorTeam,
     )
     if (!ready.isValid) {
       setPlayerMessage(ready.error)
@@ -62,19 +74,21 @@ export function PlayersScreen(props: PlayersScreenProps) {
     props.beginInnings()
   }
 
-  function openPlayerForm(team: 'home' | 'visitor', currentPlayer?: SquadPlayer, index?: number) {
+  function openPlayerForm(team: 'home' | 'visitor', currentPlayer?: SquadPlayer, index?: number, defaultCommon = false) {
     const players = team === 'home' ? props.homePlayers : props.visitorPlayers
     if (!currentPlayer && players.length >= teamLimit) return
     setPlayerTeam(team)
     setEditingPlayer(currentPlayer && index !== undefined ? { team, index } : null)
     setPlayerDraft(currentPlayer?.name ?? '')
     setPlayerHand(currentPlayer?.hand ?? 'Right')
+    setPlayerCommon(currentPlayer?.isCommon ?? defaultCommon)
     setPlayerMessage('')
   }
 
   function closePlayerForm() {
     setPlayerTeam(null)
     setEditingPlayer(null)
+    setPlayerCommon(false)
     setPlayerMessage('')
   }
 
@@ -87,42 +101,83 @@ export function PlayersScreen(props: PlayersScreenProps) {
       playerDraft,
       currentSquad,
       opposingSquad,
-      editingPlayer?.index
+      editingPlayer?.index,
+      playerCommon,
     )
-
     if (!validation.isValid) {
       setPlayerMessage(validation.error)
       return
     }
 
     const normalizedName = validation.normalized
+    const lowerNew = normalizedName.toLowerCase()
+    const nextPlayer: SquadPlayer = {
+      name: normalizedName,
+      hand: playerHand,
+      ...(playerCommon ? { isCommon: true } : {}),
+    }
 
     if (editingPlayer) {
+      const oldName = currentSquad[editingPlayer.index]?.name ?? ''
+      const oldLower = oldName.trim().toLowerCase()
       const updateTeam = editingPlayer.team === 'home' ? props.setHomePlayers : props.setVisitorPlayers
-      updateTeam((items) =>
-        items.map((player, index) =>
-          index === editingPlayer.index ? { ...player, name: normalizedName, hand: playerHand } : player
+      const updateOpposing = editingPlayer.team === 'home' ? props.setVisitorPlayers : props.setHomePlayers
+
+      if (playerCommon) {
+        const existsInOpposing = opposingSquad.some((p) => p.name.trim().toLowerCase() === oldLower || p.name.trim().toLowerCase() === lowerNew)
+        if (!existsInOpposing && opposingSquad.length >= teamLimit) {
+          setPlayerMessage('The other team has already reached its player limit.')
+          return
+        }
+        updateOpposing((items) => {
+          const idx = items.findIndex((p) => p.name.trim().toLowerCase() === oldLower || p.name.trim().toLowerCase() === lowerNew)
+          if (idx >= 0) return items.map((p, i) => (i === idx ? nextPlayer : p))
+          return [...items, nextPlayer]
+        })
+      } else {
+        // If unmarking common, remove common flag on any matching opposing entry
+        updateOpposing((items) =>
+          items.filter((p) => !(p.isCommon && p.name.trim().toLowerCase() === oldLower)),
         )
+      }
+
+      updateTeam((items) =>
+        items.map((player, idx) => (idx === editingPlayer.index ? nextPlayer : player)),
       )
     } else {
       if (currentSquad.length >= teamLimit) {
         setPlayerMessage('This team has reached its player limit.')
         return
       }
-      const player = { name: normalizedName, hand: playerHand }
-      if (playerTeam === 'home') props.setHomePlayers((items) => [...items, player])
-      else props.setVisitorPlayers((items) => [...items, player])
+      if (playerCommon) {
+        const alreadyInOpposing = opposingSquad.some((p) => p.name.trim().toLowerCase() === lowerNew)
+        if (!alreadyInOpposing && opposingSquad.length >= teamLimit) {
+          setPlayerMessage('Both teams need an open slot to add a common player.')
+          return
+        }
+        props.setHomePlayers((items) => {
+          const idx = items.findIndex((p) => p.name.trim().toLowerCase() === lowerNew)
+          if (idx >= 0) return items.map((p, i) => (i === idx ? nextPlayer : p))
+          return [...items, nextPlayer]
+        })
+        props.setVisitorPlayers((items) => {
+          const idx = items.findIndex((p) => p.name.trim().toLowerCase() === lowerNew)
+          if (idx >= 0) return items.map((p, i) => (i === idx ? nextPlayer : p))
+          return [...items, nextPlayer]
+        })
+      } else if (playerTeam === 'home') {
+        props.setHomePlayers((items) => [...items, nextPlayer])
+      } else {
+        props.setVisitorPlayers((items) => [...items, nextPlayer])
+      }
     }
-    setPlayerTeam(null)
-    setEditingPlayer(null)
-    setPlayerMessage('')
+    closePlayerForm()
   }
 
   function removePlayer(team: 'home' | 'visitor', index: number) {
     const setPlayers = team === 'home' ? props.setHomePlayers : props.setVisitorPlayers
     const removedName = (team === 'home' ? props.homePlayers : props.visitorPlayers)[index]?.name
-    setPlayers((items) => items.filter((_, itemIndex) => itemIndex !== index))
-
+    setPlayers((items) => items.filter((_, i) => i !== index))
     if (removedName === props.openingStriker) props.setOpeningStriker('')
     if (removedName === props.openingNonStriker) props.setOpeningNonStriker('')
     if (removedName === props.openingBowler) props.setOpeningBowler('')
@@ -130,256 +185,212 @@ export function PlayersScreen(props: PlayersScreenProps) {
 
   async function handlePullPreviousSquad(team: 'home' | 'visitor', rawName: string) {
     const teamName = rawName.trim()
-    if (!teamName) {
-      setPlayerMessage('Please enter a team name before pulling players.')
-      return
-    }
-
-    const currentSquad = team === 'home' ? props.homePlayers : props.visitorPlayers
+    if (!teamName) return
     const opposingSquad = team === 'home' ? props.visitorPlayers : props.homePlayers
-
-    if (currentSquad.length > 0) {
-      const confirmed =
-        typeof window === 'undefined' || typeof window.confirm !== 'function'
-          ? true
-          : window.confirm(
-              `Replace current ${currentSquad.length} player(s) in ${teamName} with previous squad?`
-            )
-      if (!confirmed) return
-    }
-
     setIsPulling(team)
     setSquadNotice(null)
     setPlayerMessage('')
-
     try {
       const result = await getPreviousSquadForTeam(teamName, opposingSquad, teamLimit)
       if (result.players.length > 0) {
         const updateSquad = team === 'home' ? props.setHomePlayers : props.setVisitorPlayers
         updateSquad(result.players)
-
-        // Clear openings if previously assigned batter/bowler was replaced
-        const validNames = new Set(result.players.map((p) => p.name))
-        if (props.openingStriker && !validNames.has(props.openingStriker)) {
-          props.setOpeningStriker('')
-        }
-        if (props.openingNonStriker && !validNames.has(props.openingNonStriker)) {
-          props.setOpeningNonStriker('')
-        }
-        if (props.openingBowler && !validNames.has(props.openingBowler)) {
-          props.setOpeningBowler('')
-        }
-
-        setSquadNotice({
-          team,
-          type: 'success',
-          text: result.message || `Loaded ${result.players.length} players for ${teamName}.`,
-        })
+        setSquadNotice({ team, text: `Loaded ${result.players.length} players from last match.` })
       } else {
-        setSquadNotice({
-          team,
-          type: 'info',
-          text: result.message || `No previous players found for "${teamName}".`,
-        })
+        setSquadNotice({ team, text: `No previous squad found for ${teamName}.` })
       }
-    } catch (err) {
-      console.warn('Failed to pull squad:', err)
-      setSquadNotice({
-        team,
-        type: 'info',
-        text: `Could not retrieve previous players for "${teamName}".`,
-      })
+    } catch {
+      setSquadNotice({ team, text: 'Could not load previous squad.' })
     } finally {
       setIsPulling(null)
     }
   }
 
-  const renderTeam = (
+  const renderTeamSquadCard = (
     team: 'home' | 'visitor',
-    name: string,
-    players: SquadPlayer[]
+    label: string,
+    teamName: string,
+    players: SquadPlayer[],
   ) => (
-    <>
-      {team === 'home' && (props.venue || props.competition) && (
-        <section className="advanced-summary players-match-details">
-          {props.venue && (
-            <div>
-              <span>
-                <Icon name="map-pin" size={16} />
-                Venue
-              </span>
-              <strong>{props.venue}</strong>
-            </div>
-          )}
-          {props.competition && (
-            <div>
-              <span>
-                <Icon name="trophy" size={16} />
-                Competition
-              </span>
-              <strong>{props.competition}</strong>
-            </div>
-          )}
-        </section>
-      )}
-      <section className="squad-card">
-        <div className="squad-heading">
-          <div>
-            <span className="section-kicker">
-              {team === 'home' ? 'Home team' : 'Visitor team'}
-            </span>
-            <h3>{name || (team === 'home' ? 'Home Team' : 'Visitor Team')}</h3>
-          </div>
-          <span className="player-count">
-            {players.length}/{teamLimit}
+    <Card className="sw-stack" style={{ gap: '10px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+        <div>
+          <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+            {label}
           </span>
+          <strong className="sw-display" style={{ fontSize: '26px', display: 'block', marginTop: '2px' }}>
+            {teamName}
+          </strong>
         </div>
-        <div className="squad-toolbar">
-          <button
-            type="button"
-            className="pull-squad-btn"
-            onClick={() => handlePullPreviousSquad(team, name)}
-            disabled={!name.trim() || isPulling === team}
-            aria-label={`Pull previous players for ${name || (team === 'home' ? 'Home Team' : 'Visitor Team')}`}
-          >
-            <Icon name="history" size={14} />
-            {isPulling === team ? 'Pulling players…' : 'Pull previous squad'}
-          </button>
-        </div>
-        {squadNotice && squadNotice.team === team && (
-          <div className={`squad-notice ${squadNotice.type}`} role="status">
-            <span>{squadNotice.text}</span>
-          </div>
-        )}
-        <div className="player-list">
-          {players.map((player, index) => (
-            <div className="squad-player" key={`${player.name}-${index}`}>
-              <span className="player-number">
-                {String(index + 1).padStart(2, '0')}
-              </span>
-              <strong>{player.name}</strong>
-              <em>
-                <Icon name="hand" size={16} />
-                {player.hand}-hand
-              </em>
-              <div className="player-actions">
-                <button
-                  className="player-action edit"
-                  onClick={() => openPlayerForm(team, player, index)}
-                  aria-label={`Edit ${player.name}`}
-                >
-                  <Icon
-                    name="pencil"
-                    size={16}
-                    label={`Edit ${player.name}`}
-                  />
-                </button>
-                <button
-                  className="player-action remove"
-                  onClick={() => removePlayer(team, index)}
-                  aria-label={`Remove ${player.name}`}
-                >
-                  <Icon
-                    name="trash-2"
-                    size={16}
-                    label={`Remove ${player.name}`}
-                  />
-                </button>
+        <span className="sw-status-chip tabular-nums" style={{ background: 'var(--cream)' }}>
+          {players.length}/{teamLimit}
+        </span>
+      </div>
+
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <Chip
+          disabled={isPulling === team}
+          onClick={() => { void handlePullPreviousSquad(team, teamName) }}
+        >
+          {isPulling === team ? 'Loading…' : 'Pull previous squad'}
+        </Chip>
+      </div>
+
+      {squadNotice?.team === team && (
+        <span className="sw-caption">{squadNotice.text}</span>
+      )}
+
+      {players.length > 0 && (
+        <div>
+          {players.map((p, idx) => (
+            <div
+              key={`${p.name}-${idx}`}
+              style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <ListRow
+                  avatar={<Avatar initials={getInitials(p.name)} tone={p.isCommon ? 'ochre' : team === 'home' ? 'blue' : 'sand'} />}
+                  title={p.name}
+                  caption={p.isCommon ? `${p.hand}-hand · Common player` : `${p.hand}-hand`}
+                  onClick={() => openPlayerForm(team, p, idx)}
+                />
               </div>
+              <button
+                type="button"
+                aria-label={`Remove ${p.name}`}
+                onClick={() => removePlayer(team, idx)}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--seam)',
+                  fontSize: '20px',
+                  fontWeight: 700,
+                  minWidth: '44px',
+                  minHeight: '44px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                ×
+              </button>
             </div>
           ))}
         </div>
+      )}
+
+      {players.length < teamLimit && (
         <button
-          className="add-player-button"
+          type="button"
+          className="sw-start-card"
+          style={{ padding: '12px 14px' }}
           onClick={() => openPlayerForm(team)}
-          disabled={players.length >= teamLimit}
         >
-          <Icon name="user-plus" size={17} /> Add player
+          <span style={{ fontSize: '14px', fontWeight: 700 }}>Add player</span>
+          <span className="sw-start-card__plus" style={{ width: '34px', height: '34px', minWidth: '34px', fontSize: '22px' }}>
+            +
+          </span>
         </button>
-      </section>
-    </>
+      )}
+    </Card>
   )
 
   return (
-    <div className="app-shell players-screen">
-      <Header title="Team players" onBack={() => props.setScreen('match-options')} />
-      <main className="players-content">
-        <div className="players-intro">
-          <span className="home-kicker">
-            {props.overs} overs · Match squad
+    <ScreenShell surface={browsingSurface} focus>
+      <PageHeader
+        title="Team players"
+        onBack={() => props.setScreen('match-options')}
+        right={
+          <span className="sw-status-chip tabular-nums">
+            {props.overs} ov
           </span>
-          <h2>Build both teams</h2>
-          <p>
-            Add up to {teamLimit} players per team. Batting hand helps identify
-            each player.
-          </p>
-        </div>
-        <div className="compact-summary">
-          <span>
-            {props.teamOne} vs {props.teamTwo}
+        }
+      />
+
+      {props.tossWinner && (
+        <Card variant="tint-sand" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between' }}>
+          <strong style={{ fontSize: '14px' }}>{homeTeam} v {visitorTeam}</strong>
+          <span style={{ fontSize: '13px', fontWeight: 600 }}>
+            {props.tossWinner === 'host' ? homeTeam : visitorTeam} won toss
           </span>
-          <strong>
-            {props.tossWinner
-              ? `${
-                  props.tossWinner === 'host' ? props.teamOne : props.teamTwo
-                } won toss`
-              : 'Toss not recorded'}
-          </strong>
-        </div>
-        {renderTeam('home', props.teamOne, props.homePlayers)}
-        {renderTeam('visitor', props.teamTwo, props.visitorPlayers)}
-        {playerMessage && (
-          <p className="form-message">{playerMessage}</p>
-        )}
-        <button
-          className="primary-button wide-button"
-          onClick={handleBeginInnings}
-        >
-          Start innings <span>→</span>
-        </button>
-      </main>
-      {playerTeam && (
-        <div className="modal-backdrop">
-          <section className="player-modal">
-            <button className="modal-close" onClick={closePlayerForm}>
-              ×
-            </button>
-            <span className="section-kicker">
-              {playerTeam === 'home' ? props.teamOne : props.teamTwo}
-            </span>
-            <h3>{editingPlayer ? 'Edit player' : 'Add player'}</h3>
-            <label>
-              Player name
-              <input
-                autoFocus
-                placeholder="Enter player name"
-                value={playerDraft}
-                onChange={(e) => setPlayerDraft(e.target.value)}
-              />
-            </label>
-            <FieldLabel text="Batting hand" />
-            <div className="choice-card modal-choice">
-              <Choice
-                checked={playerHand === 'Right'}
-                label="Right hand"
-                onClick={() => setPlayerHand('Right')}
-              />
-              <Choice
-                checked={playerHand === 'Left'}
-                label="Left hand"
-                onClick={() => setPlayerHand('Left')}
-              />
-            </div>
-            <button
-              className="primary-button wide-button"
-              onClick={addPlayer}
-            >
-              Add player
-            </button>
-          </section>
-        </div>
+        </Card>
       )}
-    </div>
+
+      {props.homePlayers.length < teamLimit && props.visitorPlayers.length < teamLimit && (
+        <Card variant="tint-ochre" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+          <div>
+            <strong style={{ fontSize: '14px', color: 'var(--ochre-ink)', display: 'block' }}>
+              Odd number of players?
+            </strong>
+            <span className="sw-caption" style={{ color: 'var(--ochre-ink)' }}>
+              Add a common player who bats &amp; bowls for both teams
+            </span>
+          </div>
+          <Chip
+            active
+            onClick={() => openPlayerForm('home', undefined, undefined, true)}
+          >
+            + Common
+          </Chip>
+        </Card>
+      )}
+
+      {renderTeamSquadCard('home', 'HOST TEAM', homeTeam, props.homePlayers)}
+      {renderTeamSquadCard('visitor', 'VISITOR TEAM', visitorTeam, props.visitorPlayers)}
+
+      {playerMessage && (
+        <p style={{ color: 'var(--seam)', fontSize: '13px', fontWeight: 600, margin: 0 }}>
+          {playerMessage}
+        </p>
+      )}
+
+      <PrimaryButton variant="primary" onClick={handleBeginInnings}>
+        Start innings
+      </PrimaryButton>
+
+      <BottomSheet
+        open={Boolean(playerTeam)}
+        onClose={closePlayerForm}
+        title={editingPlayer ? 'Edit player' : 'Add player'}
+      >
+        <TextField
+          autoFocus
+          label="Player name"
+          placeholder="Enter player name"
+          value={playerDraft}
+          onChange={(e) => setPlayerDraft(e.target.value)}
+          error={playerMessage || undefined}
+        />
+        <div className="sw-stack" style={{ gap: '6px' }}>
+          <span className="sw-caption">Batting hand</span>
+          <SegmentedControl<'Right' | 'Left'>
+            ariaLabel="Batting hand"
+            value={playerHand}
+            onChange={setPlayerHand}
+            options={[
+              { value: 'Right', label: 'Right-hand' },
+              { value: 'Left', label: 'Left-hand' },
+            ]}
+          />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+          <div>
+            <strong style={{ fontSize: '14px', display: 'block' }}>Common player (both teams)</strong>
+            <span className="sw-caption">Plays for both {homeTeam} and {visitorTeam}</span>
+          </div>
+          <Toggle
+            checked={playerCommon}
+            ariaLabel="Common player for both teams"
+            onChange={setPlayerCommon}
+          />
+        </div>
+        <PrimaryButton variant="primary" onClick={addPlayer}>
+          {editingPlayer ? 'Save changes' : playerCommon ? 'Add to both squads' : 'Add to squad'}
+        </PrimaryButton>
+      </BottomSheet>
+    </ScreenShell>
   )
 }
 

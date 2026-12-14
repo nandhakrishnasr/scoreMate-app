@@ -50,10 +50,10 @@ export function PitchHeatmap({ records, bowlers = [], title = 'Pitch Length Heat
       const yJitter = ((idx * 19) % (geo.h - 14)) + 7
       const y = geo.y + yJitter
 
-      let dotColor = '#38bdf8' // Runs
-      if (r.runs === 0) dotColor = '#94a3b8' // Dot ball
-      if (r.runs >= 4) dotColor = '#34d399' // Boundary
-      if (r.isWicket) dotColor = '#ef4444' // Wicket
+      let dotColor = '#F6F1E7' // Runs
+      if (r.runs === 0) dotColor = '#8FA0BA' // Dot ball
+      if (r.runs >= 4) dotColor = '#D9B26A' // Boundary (Ochre)
+      if (r.isWicket) dotColor = '#FF4D5E' // Wicket (Seam Red)
 
       return {
         id: `dot-${idx}`,
@@ -101,20 +101,8 @@ export function PitchHeatmap({ records, bowlers = [], title = 'Pitch Length Heat
           role="img"
           aria-label="Cricket 22-yard pitch delivery length distribution"
         >
-          <defs>
-            <linearGradient id="pitchGrass" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#081a13" />
-              <stop offset="100%" stopColor="#040f0a" />
-            </linearGradient>
-            <linearGradient id="turfPitch" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#1e1b18" />
-              <stop offset="50%" stopColor="#292520" />
-              <stop offset="100%" stopColor="#1e1b18" />
-            </linearGradient>
-          </defs>
-
-          {/* Outfield background */}
-          <rect x="0" y="0" width="400" height="340" rx="16" fill="url(#pitchGrass)" stroke="rgba(255, 255, 255, 0.08)" />
+          {/* Flat Floodlight Navy Outfield background */}
+          <rect x="0" y="0" width="400" height="340" rx="16" fill="#0F1B2D" stroke="#26385A" />
 
           {/* Pitch Strip (Width 140, Height 290, centered at X=130) */}
           <rect
@@ -123,25 +111,25 @@ export function PitchHeatmap({ records, bowlers = [], title = 'Pitch Length Heat
             width="140"
             height="292"
             rx="6"
-            fill="url(#turfPitch)"
-            stroke="rgba(245, 158, 11, 0.3)"
+            fill="#162540"
+            stroke="#D9B26A"
             strokeWidth="1.5"
           />
 
           {/* Bowling Stumps (Top) */}
-          <line x1="170" y1="18" x2="230" y2="18" stroke="#fef08a" strokeWidth="3" />
-          <line x1="185" y1="18" x2="185" y2="24" stroke="#fef08a" strokeWidth="2.5" />
-          <line x1="200" y1="18" x2="200" y2="24" stroke="#fef08a" strokeWidth="2.5" />
-          <line x1="215" y1="18" x2="215" y2="24" stroke="#fef08a" strokeWidth="2.5" />
-          <text x="200" y="12" fill="#94a3b8" fontSize="8" textAnchor="middle">BOWLER END</text>
+          <line x1="170" y1="18" x2="230" y2="18" stroke="#D9B26A" strokeWidth="3" />
+          <line x1="185" y1="18" x2="185" y2="24" stroke="#D9B26A" strokeWidth="2.5" />
+          <line x1="200" y1="18" x2="200" y2="24" stroke="#D9B26A" strokeWidth="2.5" />
+          <line x1="215" y1="18" x2="215" y2="24" stroke="#D9B26A" strokeWidth="2.5" />
+          <text x="200" y="12" fill="#8FA0BA" fontSize="8" textAnchor="middle" fontFamily="'DM Sans', system-ui, sans-serif">BOWLER END</text>
 
           {/* Batting Stumps & Crease (Bottom) */}
-          <line x1="150" y1="285" x2="250" y2="285" stroke="#fef08a" strokeWidth="2" strokeDasharray="3 3" />
-          <line x1="170" y1="304" x2="230" y2="304" stroke="#fef08a" strokeWidth="3" />
-          <line x1="185" y1="304" x2="185" y2="310" stroke="#fef08a" strokeWidth="2.5" />
-          <line x1="200" y1="304" x2="200" y2="310" stroke="#fef08a" strokeWidth="2.5" />
-          <line x1="215" y1="304" x2="215" y2="310" stroke="#fef08a" strokeWidth="2.5" />
-          <text x="200" y="324" fill="#94a3b8" fontSize="8" textAnchor="middle">BATTER END</text>
+          <line x1="150" y1="285" x2="250" y2="285" stroke="#D9B26A" strokeWidth="1.8" strokeDasharray="3 3" />
+          <line x1="170" y1="304" x2="230" y2="304" stroke="#D9B26A" strokeWidth="3" />
+          <line x1="185" y1="304" x2="185" y2="310" stroke="#D9B26A" strokeWidth="2.5" />
+          <line x1="200" y1="304" x2="200" y2="310" stroke="#D9B26A" strokeWidth="2.5" />
+          <line x1="215" y1="304" x2="215" y2="310" stroke="#D9B26A" strokeWidth="2.5" />
+          <text x="200" y="324" fill="#8FA0BA" fontSize="8" textAnchor="middle" fontFamily="'DM Sans', system-ui, sans-serif">BATTER END</text>
 
           {/* 5 Length Zones on Pitch */}
           {ALL_LENGTHS.map((lenKey) => {
@@ -164,19 +152,19 @@ export function PitchHeatmap({ records, bowlers = [], title = 'Pitch Length Heat
                   width="136"
                   height={geo.h - 4}
                   rx="4"
-                  fill={isHovered ? meta.color : 'rgba(255, 255, 255, 0.04)'}
-                  stroke={isHovered ? meta.accentColor : 'rgba(255, 255, 255, 0.1)'}
+                  fill={isHovered ? '#26385A' : '#1C2C47'}
+                  stroke={isHovered ? '#D9B26A' : '#3A4C6B'}
                   strokeWidth={isHovered ? 1.5 : 0.8}
                 />
                 {/* Left zone indicator text */}
                 <text
                   x="122"
                   y={geo.y + geo.h / 2}
-                  fill={isHovered ? meta.accentColor : '#94a3b8'}
+                  fill={isHovered ? '#D9B26A' : '#8FA0BA'}
                   fontSize="9.5"
                   fontWeight="600"
                   textAnchor="end"
-                  fontFamily="'Outfit', sans-serif"
+                  fontFamily="'DM Sans', system-ui, sans-serif"
                 >
                   {meta.label}
                 </text>
@@ -184,13 +172,13 @@ export function PitchHeatmap({ records, bowlers = [], title = 'Pitch Length Heat
                 <text
                   x="278"
                   y={geo.y + geo.h / 2}
-                  fill={isHovered ? meta.accentColor : '#f8fafc'}
+                  fill={isHovered ? '#D9B26A' : '#F6F1E7'}
                   fontSize="10"
                   fontWeight="700"
                   textAnchor="start"
-                  fontFamily="'Outfit', sans-serif"
+                  fontFamily="'DM Sans', system-ui, sans-serif"
                 >
-                  {stats.percentage}% <tspan fill="#64748b" fontSize="8.5">({stats.balls}b)</tspan>
+                  {stats.percentage}% <tspan fill="#8FA0BA" fontSize="8.5">({stats.balls}b)</tspan>
                 </text>
               </g>
             )
@@ -249,7 +237,7 @@ export function PitchHeatmap({ records, bowlers = [], title = 'Pitch Length Heat
               onMouseLeave={() => setHoveredLength(null)}
             >
               <div className="length-card-top">
-                <span className="length-name" style={{ color: meta.accentColor }}>{meta.label}</span>
+                <span className="length-name">{meta.label}</span>
                 <span className="length-pct">{stats.percentage}%</span>
               </div>
               <div className="length-card-stats">

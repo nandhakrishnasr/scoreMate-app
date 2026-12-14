@@ -15,8 +15,8 @@ export function exportMatchImage(match: CompletedMatch) {
   context.font = 'bold 30px sans-serif'
   context.fillStyle = '#79e4ae'
   context.fillText(
-    match.result.winner === 'Match Drawn'
-      ? 'Match Drawn'
+    match.result.winner === 'Match Drawn' || match.result.winner === 'Match Tied'
+      ? match.result.winner
       : `${match.result.winner} won`,
     60,
     130,

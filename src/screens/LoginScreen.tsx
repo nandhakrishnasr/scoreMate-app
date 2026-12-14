@@ -1,7 +1,16 @@
-import { useState, useEffect } from 'react'
-import { Header } from '../components/common/Header'
+import { useState, useEffect, type FormEvent } from 'react'
 import { AuthModal } from '../components/modals/AuthModal'
+import {
+  Card,
+  FlipDigits,
+  HeroCard,
+  PrimaryButton,
+  ScreenShell,
+  SegmentedControl,
+  TextField,
+} from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import { useSeamTheme } from '../context/ThemeContext'
 import { mapAuthError, type PhoneOtpResult } from '../services/authService'
 import { normalizePhoneNumber } from '../utils/phoneUtils'
 import type { Screen } from '../types/match'
@@ -13,7 +22,9 @@ export interface LoginScreenProps {
 
 export function LoginScreen({ setScreen, resumeScreen }: LoginScreenProps) {
   const targetScreen = resumeScreen || 'setup'
+  const { browsingSurface } = useSeamTheme()
   const {
+    error: authError,
     signInWithEmail,
     signUpWithEmail,
     signInWithGoogle,
@@ -37,7 +48,6 @@ export function LoginScreen({ setScreen, resumeScreen }: LoginScreenProps) {
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
 
-  // Resend cooldown timer
   useEffect(() => {
     if (resendCooldown <= 0) return
     const timer = setInterval(() => {
@@ -46,15 +56,19 @@ export function LoginScreen({ setScreen, resumeScreen }: LoginScreenProps) {
     return () => clearInterval(timer)
   }, [resendCooldown])
 
-  async function handleEmailSignIn() {
-    if (!email.trim() || !password) {
+  async function handleEmailSignIn(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault()
+    const formData = event?.currentTarget ? new FormData(event.currentTarget) : null
+    const resolvedEmail = (email || String(formData?.get('email') ?? '')).trim()
+    const resolvedPassword = password || String(formData?.get('password') ?? '')
+    if (!resolvedEmail || !resolvedPassword) {
       setErrorMessage('Please enter both your email and password.')
       return
     }
     setErrorMessage('')
     setLoading(true)
     try {
-      await signInWithEmail(email.trim(), password)
+      await signInWithEmail(resolvedEmail, resolvedPassword)
       setScreen(targetScreen)
     } catch (err: unknown) {
       setErrorMessage(mapAuthError(err))
@@ -158,197 +172,223 @@ export function LoginScreen({ setScreen, resumeScreen }: LoginScreenProps) {
   }
 
   return (
-    <div className="app-shell login-shell">
-      <Header
-        title={
-          <>
-            <strong>Score</strong>Mate
-          </>
-        }
-      />
-      <main className="login-content">
-        <section className="login-card">
-          <div className="login-card-head">
-            <span className="section-kicker">Welcome</span>
-            <h2>Sign in to ScoreMate</h2>
-          </div>
+    <ScreenShell surface={browsingSurface} focus>
+      {/* Navy Brand Hero */}
+      <HeroCard
+        className="sw-stack"
+        style={{ gap: '10px', alignItems: 'flex-start' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+          <h1
+            className="sw-display"
+            style={{ fontSize: '42px', color: 'var(--nv-text)', margin: 0 }}
+          >
+            ScoreMate
+          </h1>
+          <FlipDigits size="sm" value="0/0" ariaLabel="ScoreMate" />
+        </div>
+        <span className="sw-caption">
+          Sign in to sync matches, teams, and stats across devices.
+        </span>
+      </HeroCard>
 
-          <div className="auth-mode-tabs">
-            <button
-              className={mode === 'email' ? 'active' : ''}
-              onClick={() => {
-                setMode('email')
-                setErrorMessage('')
-              }}
-              disabled={loading}
-            >
-              Email
-            </button>
-            <button
-              className={mode === 'phone' ? 'active' : ''}
-              onClick={() => {
-                setMode('phone')
-                setErrorMessage('')
-              }}
-              disabled={loading}
-            >
-              Phone OTP
-            </button>
-          </div>
+      {/* Sign-in Card */}
+      <Card className="sw-stack" style={{ gap: '14px' }}>
+        <SegmentedControl<'email' | 'phone'>
+          ariaLabel="Sign in method"
+          value={mode}
+          onChange={(next) => {
+            setMode(next)
+            setErrorMessage('')
+          }}
+          options={[
+            { value: 'email', label: 'Email' },
+            { value: 'phone', label: 'Phone OTP' },
+          ]}
+        />
 
-          {mode === 'email' ? (
-            <div className="login-form">
-              <label className="field-label">Email address</label>
-              <input
-                className="login-input"
-                placeholder="name@example.com"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                disabled={loading}
-              />
+        {mode === 'email' ? (
+          <form className="sw-stack" style={{ gap: '12px' }} onSubmit={(e) => { void handleEmailSignIn(e) }}>
+            <TextField
+              label="Email address"
+              name="email"
+              placeholder="name@example.com"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              disabled={loading}
+            />
+
+            <div className="sw-stack" style={{ gap: '6px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label className="field-label">Password</label>
+                <label className="sw-field__label" htmlFor="login-password">
+                  Password
+                </label>
                 <button
                   type="button"
                   onClick={() => setModal('forgot')}
+                  disabled={loading}
                   style={{
                     background: 'transparent',
                     border: 0,
-                    color: 'var(--accent)',
-                    fontSize: '11px',
+                    color: 'var(--seam)',
+                    fontSize: '12px',
                     fontWeight: 600,
                     cursor: 'pointer',
                     padding: 0,
                   }}
-                  disabled={loading}
                 >
                   Forgot password?
                 </button>
               </div>
               <input
-                className="login-input"
+                id="login-password"
+                name="password"
+                className="sw-field__input"
                 placeholder="Enter password"
                 type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 disabled={loading}
               />
-              <div className="login-row">
-                <button
-                  className="primary-button"
-                  onClick={handleEmailSignIn}
-                  disabled={loading}
-                >
-                  {loading ? 'Signing in…' : 'Sign in'}
-                </button>
-                <button
-                  className="secondary-button"
-                  onClick={() => {
-                    setModal('create')
-                    setErrorMessage('')
-                  }}
-                  disabled={loading}
-                >
-                  Create account
-                </button>
-              </div>
             </div>
-          ) : (
-            <div className="login-form">
-              <label className="field-label">Phone number</label>
-              <input
-                className="login-input"
-                placeholder="e.g. 9876543210 or +91 98765 43210"
-                type="tel"
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                disabled={loading || Boolean(otpResult)}
-              />
 
-              {otpResult && (
-                <>
-                  <label className="field-label">6-digit verification code</label>
-                  <input
-                    className="login-input"
-                    placeholder="123456"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={otp}
-                    onChange={(event) =>
-                      setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))
-                    }
-                    disabled={loading}
-                  />
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-4px' }}>
-                    <button
-                      type="button"
-                      onClick={handleSendOtp}
-                      disabled={resendCooldown > 0 || loading}
-                      style={{
-                        background: 'transparent',
-                        border: 0,
-                        color: resendCooldown > 0 ? 'var(--muted)' : 'var(--accent)',
-                        fontSize: '11px',
-                        cursor: resendCooldown > 0 ? 'default' : 'pointer',
-                        padding: 0,
-                      }}
-                    >
-                      {resendCooldown > 0
-                        ? `Resend code in ${resendCooldown}s`
-                        : 'Resend code'}
-                    </button>
-                  </div>
-                </>
-              )}
-
-              <button
-                className="primary-button wide-button"
-                onClick={otpResult ? handleVerifyOtp : handleSendOtp}
+            <div className="sw-grid-2" style={{ marginTop: '2px' }}>
+              <PrimaryButton
+                type="submit"
+                variant="primary"
                 disabled={loading}
-                style={{ marginTop: '12px' }}
               >
-                {loading
-                  ? 'Processing…'
-                  : otpResult
-                    ? 'Verify OTP'
-                    : 'Send OTP'}{' '}
-                <span>→</span>
-              </button>
+                {loading ? 'Signing in…' : 'Sign in'}
+              </PrimaryButton>
+              <PrimaryButton
+                variant="secondary"
+                style={{ border: '1px solid var(--line)' }}
+                onClick={() => {
+                  setModal('create')
+                  setErrorMessage('')
+                }}
+                disabled={loading}
+              >
+                Create account
+              </PrimaryButton>
             </div>
-          )}
+          </form>
+        ) : (
+          <div className="sw-stack" style={{ gap: '12px' }}>
+            <TextField
+              label="Phone number"
+              placeholder="e.g. 9876543210 or +91 98765 43210"
+              type="tel"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              disabled={loading || Boolean(otpResult)}
+            />
 
-          {/* Hidden element for reCAPTCHA widget in web dev environments */}
-          <div id="recaptcha-container" style={{ display: 'none' }} />
+            {otpResult && (
+              <>
+                <TextField
+                  label="6-digit verification code"
+                  placeholder="123456"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(event) =>
+                    setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))
+                  }
+                  disabled={loading}
+                />
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    onClick={() => { void handleSendOtp() }}
+                    disabled={resendCooldown > 0 || loading}
+                    style={{
+                      background: 'transparent',
+                      border: 0,
+                      color: resendCooldown > 0 ? 'var(--muted)' : 'var(--seam)',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: resendCooldown > 0 ? 'default' : 'pointer',
+                      padding: 0,
+                    }}
+                  >
+                    {resendCooldown > 0
+                      ? `Resend code in ${resendCooldown}s`
+                      : 'Resend code'}
+                  </button>
+                </div>
+              </>
+            )}
 
-          {errorMessage && <p className="login-message">{errorMessage}</p>}
+            <PrimaryButton
+              variant="primary"
+              onClick={() => {
+                if (otpResult) void handleVerifyOtp()
+                else void handleSendOtp()
+              }}
+              disabled={loading}
+            >
+              {loading
+                ? 'Processing…'
+                : otpResult
+                  ? 'Verify OTP'
+                  : 'Send OTP'}
+            </PrimaryButton>
+          </div>
+        )}
 
-          <button
-            className="skip-button"
-            onClick={handleGuestContinue}
+        <div id="recaptcha-container" />
+
+        {(errorMessage || authError) && (
+          <div
+            role="alert"
+            style={{
+              padding: '10px 14px',
+              borderRadius: '14px',
+              border: '1.5px solid var(--seam)',
+              color: 'var(--seam)',
+              fontSize: '13px',
+              fontWeight: 600,
+              lineHeight: 1.35,
+            }}
+          >
+            {errorMessage || authError}
+          </div>
+        )}
+
+        <hr className="sw-seam-divider" />
+
+        <div className="sw-grid-2">
+          <PrimaryButton
+            variant="ink"
+            size="small"
+            onClick={() => { void handleGoogleSignIn() }}
             disabled={loading}
           >
-            Skip and continue as guest <span>›</span>
-          </button>
+            Google
+          </PrimaryButton>
+          <PrimaryButton
+            variant="ink"
+            size="small"
+            onClick={() => { void handleAppleSignIn() }}
+            disabled={loading}
+          >
+            Apple
+          </PrimaryButton>
+        </div>
 
-          <div className="social-login">
-            <button
-              className="social-button"
-              onClick={handleGoogleSignIn}
-              disabled={loading}
-            >
-              <span>G</span>Continue with Google
-            </button>
-            <button
-              className="social-button"
-              onClick={handleAppleSignIn}
-              disabled={loading}
-            >
-              <span></span>Continue with Apple
-            </button>
-          </div>
-        </section>
-      </main>
+        <PrimaryButton
+          variant="ghost"
+          size="small"
+          onClick={() => { void handleGuestContinue() }}
+          disabled={loading}
+        >
+          {loading ? 'Please wait…' : 'Skip and continue as guest'}
+        </PrimaryButton>
+      </Card>
 
       {modal && (
         <AuthModal
@@ -367,7 +407,7 @@ export function LoginScreen({ setScreen, resumeScreen }: LoginScreenProps) {
           }}
         />
       )}
-    </div>
+    </ScreenShell>
   )
 }
 
