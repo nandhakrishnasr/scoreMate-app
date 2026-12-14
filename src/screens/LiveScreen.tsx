@@ -3,6 +3,7 @@ import { SelectionSheet } from '../components/common/SelectionSheet'
 import { ScoringSheet } from '../components/scoring/ScoringSheet'
 import { ShotTrackerModal } from '../components/scoring/ShotTrackerModal'
 import { LiveShareModal } from '../components/modals/LiveShareModal'
+import { EditLiveSquadModal } from '../components/modals/EditLiveSquadModal'
 import {
   BallPip,
   BallPipRow,
@@ -127,6 +128,7 @@ export function LiveScreen({
     label?: string
   } | null>(null)
   const [shareLiveOpen, setShareLiveOpen] = useState(false)
+  const [editSquadsOpen, setEditSquadsOpen] = useState(false)
   const [overflowOpen, setOverflowOpen] = useState(false)
   const [batterSheetOpen, setBatterSheetOpen] = useState(false)
   const [announcement, setAnnouncement] = useState('')
@@ -582,6 +584,15 @@ export function LiveScreen({
       >
         <div className="sw-stack" style={{ gap: '0' }}>
           <ListRow
+            title="Edit squads & names"
+            caption="Team size, rename players, add common"
+            chevron
+            onClick={() => {
+              setOverflowOpen(false)
+              setEditSquadsOpen(true)
+            }}
+          />
+          <ListRow
             title="Full scorecard"
             chevron
             onClick={() => {
@@ -638,6 +649,17 @@ export function LiveScreen({
           />
         </div>
       </BottomSheet>
+
+      <EditLiveSquadModal
+        open={editSquadsOpen}
+        onClose={() => setEditSquadsOpen(false)}
+        teamOne={teamOne}
+        teamTwo={teamTwo}
+        firstBattingHome={firstBattingHome}
+        inningsNumber={inningsNumber}
+        score={score}
+        firstInningsScore={firstInningsScore}
+      />
 
       {/* P4 Wicket & P5 Extras Sheets */}
       {scoring.scoringModal && (

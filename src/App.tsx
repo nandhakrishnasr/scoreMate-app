@@ -454,6 +454,7 @@ function AppContent() {
             competition={competition}
             tossWinner={tossWinner}
             teamSize={teamSize}
+            setTeamSize={setTeamSize}
             homePlayers={homePlayers}
             visitorPlayers={visitorPlayers}
             setHomePlayers={setHomePlayers}

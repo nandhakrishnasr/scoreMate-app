@@ -26,6 +26,7 @@ export interface PlayersScreenProps {
   competition: string
   tossWinner: 'host' | 'visitor' | null
   teamSize: string
+  setTeamSize?: (value: string) => void
   homePlayers: SquadPlayer[]
   visitorPlayers: SquadPlayer[]
   setHomePlayers: (value: SquadPlayer[] | ((items: SquadPlayer[]) => SquadPlayer[])) => void
@@ -74,9 +75,16 @@ export function PlayersScreen(props: PlayersScreenProps) {
     props.beginInnings()
   }
 
+  function adjustTeamSize(delta: number) {
+    if (!props.setTeamSize) return
+    const minAllowed = Math.max(2, props.homePlayers.length, props.visitorPlayers.length)
+    const next = Math.max(minAllowed, Math.min(15, teamLimit + delta))
+    props.setTeamSize(String(next))
+  }
+
   function openPlayerForm(team: 'home' | 'visitor', currentPlayer?: SquadPlayer, index?: number, defaultCommon = false) {
     const players = team === 'home' ? props.homePlayers : props.visitorPlayers
-    if (!currentPlayer && players.length >= teamLimit) return
+    if (!currentPlayer && !defaultCommon && players.length >= teamLimit) return
     setPlayerTeam(team)
     setEditingPlayer(currentPlayer && index !== undefined ? { team, index } : null)
     setPlayerDraft(currentPlayer?.name ?? '')
@@ -126,8 +134,12 @@ export function PlayersScreen(props: PlayersScreenProps) {
       if (playerCommon) {
         const existsInOpposing = opposingSquad.some((p) => p.name.trim().toLowerCase() === oldLower || p.name.trim().toLowerCase() === lowerNew)
         if (!existsInOpposing && opposingSquad.length >= teamLimit) {
-          setPlayerMessage('The other team has already reached its player limit.')
-          return
+          if (props.setTeamSize && teamLimit < 15) {
+            props.setTeamSize(String(opposingSquad.length + 1))
+          } else {
+            setPlayerMessage('The other team has already reached its player limit.')
+            return
+          }
         }
         updateOpposing((items) => {
           const idx = items.findIndex((p) => p.name.trim().toLowerCase() === oldLower || p.name.trim().toLowerCase() === lowerNew)
@@ -145,15 +157,19 @@ export function PlayersScreen(props: PlayersScreenProps) {
         items.map((player, idx) => (idx === editingPlayer.index ? nextPlayer : player)),
       )
     } else {
-      if (currentSquad.length >= teamLimit) {
-        setPlayerMessage('This team has reached its player limit.')
-        return
-      }
       if (playerCommon) {
-        const alreadyInOpposing = opposingSquad.some((p) => p.name.trim().toLowerCase() === lowerNew)
-        if (!alreadyInOpposing && opposingSquad.length >= teamLimit) {
-          setPlayerMessage('Both teams need an open slot to add a common player.')
-          return
+        const homeHas = props.homePlayers.some((p) => p.name.trim().toLowerCase() === lowerNew)
+        const visitorHas = props.visitorPlayers.some((p) => p.name.trim().toLowerCase() === lowerNew)
+        const nextHomeLen = homeHas ? props.homePlayers.length : props.homePlayers.length + 1
+        const nextVisitorLen = visitorHas ? props.visitorPlayers.length : props.visitorPlayers.length + 1
+        const neededLimit = Math.max(teamLimit, nextHomeLen, nextVisitorLen)
+        if (neededLimit > teamLimit) {
+          if (props.setTeamSize && neededLimit <= 15) {
+            props.setTeamSize(String(neededLimit))
+          } else {
+            setPlayerMessage('Both teams need an open slot to add a common player.')
+            return
+          }
         }
         props.setHomePlayers((items) => {
           const idx = items.findIndex((p) => p.name.trim().toLowerCase() === lowerNew)
@@ -165,10 +181,16 @@ export function PlayersScreen(props: PlayersScreenProps) {
           if (idx >= 0) return items.map((p, i) => (i === idx ? nextPlayer : p))
           return [...items, nextPlayer]
         })
-      } else if (playerTeam === 'home') {
-        props.setHomePlayers((items) => [...items, nextPlayer])
       } else {
-        props.setVisitorPlayers((items) => [...items, nextPlayer])
+        if (currentSquad.length >= teamLimit) {
+          setPlayerMessage('This team has reached its player limit.')
+          return
+        }
+        if (playerTeam === 'home') {
+          props.setHomePlayers((items) => [...items, nextPlayer])
+        } else {
+          props.setVisitorPlayers((items) => [...items, nextPlayer])
+        }
       }
     }
     closePlayerForm()
@@ -318,14 +340,42 @@ export function PlayersScreen(props: PlayersScreenProps) {
         </Card>
       )}
 
-      {props.homePlayers.length < teamLimit && props.visitorPlayers.length < teamLimit && (
+      {props.setTeamSize && (
+        <Card style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+          <div>
+            <strong style={{ fontSize: '14px', display: 'block' }}>Players per team</strong>
+            <span className="sw-caption">
+              Includes any common player (e.g. 7 total = 3 + 3 + 1 common = 4 each)
+            </span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+            <Chip
+              disabled={teamLimit <= Math.max(2, props.homePlayers.length, props.visitorPlayers.length)}
+              onClick={() => adjustTeamSize(-1)}
+            >
+              −
+            </Chip>
+            <strong className="sw-display tabular-nums" style={{ fontSize: '22px', minWidth: '24px', textAlign: 'center' }}>
+              {teamLimit}
+            </strong>
+            <Chip
+              disabled={teamLimit >= 15}
+              onClick={() => adjustTeamSize(1)}
+            >
+              +
+            </Chip>
+          </div>
+        </Card>
+      )}
+
+      {teamLimit < 15 && (
         <Card variant="tint-ochre" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
           <div>
             <strong style={{ fontSize: '14px', color: 'var(--ochre-ink)', display: 'block' }}>
               Odd number of players?
             </strong>
             <span className="sw-caption" style={{ color: 'var(--ochre-ink)' }}>
-              Add a common player who bats &amp; bowls for both teams
+              Add a common player to both teams (auto-expands team size if full)
             </span>
           </div>
           <Chip

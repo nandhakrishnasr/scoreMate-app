@@ -580,3 +580,96 @@ export function swapActiveBatters(currentState: ScoreState): ScoreState {
       : currentState.partnership,
   }
 }
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function replaceDismissalName(dismissal: string | undefined, oldName: string, newName: string): string | undefined {
+  if (!dismissal) return dismissal
+  const trimmedOld = oldName.trim()
+  if (!trimmedOld) return dismissal
+  const pattern = new RegExp(`(?<![A-Za-z0-9_])${escapeRegExp(trimmedOld)}(?![A-Za-z0-9_])`, 'gi')
+  return dismissal.replace(pattern, newName)
+}
+
+/**
+ * Pure helper to rename a player inside a single match's ScoreState without mutating
+ * any completed match history or external player stats.
+ */
+export function renamePlayerInScore(
+  currentState: ScoreState,
+  oldName: string,
+  newName: string,
+): ScoreState {
+  const fromLower = oldName.trim().toLowerCase()
+  const toName = newName.trim()
+  if (!fromLower || !toName || fromLower === toName.toLowerCase()) return currentState
+
+  const mapName = (name: string) =>
+    name.trim().toLowerCase() === fromLower ? toName : name
+
+  const mapDelivery = (d: ScoreState['currentOver'][number]) => ({
+    ...d,
+    wicket: d.wicket
+      ? {
+          ...d.wicket,
+          dismissedPlayerName: mapName(d.wicket.dismissedPlayerName),
+          helper: d.wicket.helper ? mapName(d.wicket.helper) : d.wicket.helper,
+        }
+      : d.wicket,
+  })
+
+  return {
+    ...currentState,
+    striker: {
+      ...currentState.striker,
+      name: mapName(currentState.striker.name),
+      dismissal: replaceDismissalName(currentState.striker.dismissal, oldName, toName),
+    },
+    nonStriker: {
+      ...currentState.nonStriker,
+      name: mapName(currentState.nonStriker.name),
+      dismissal: replaceDismissalName(currentState.nonStriker.dismissal, oldName, toName),
+    },
+    bowler: {
+      ...currentState.bowler,
+      name: mapName(currentState.bowler.name),
+    },
+    battingStats: currentState.battingStats.map((b) => ({
+      ...b,
+      name: mapName(b.name),
+      dismissal: replaceDismissalName(b.dismissal, oldName, toName),
+    })),
+    bowlerStats: currentState.bowlerStats.map((b) => ({
+      ...b,
+      name: mapName(b.name),
+    })),
+    dismissedBatters: currentState.dismissedBatters.map(mapName),
+    fallOfWickets: currentState.fallOfWickets.map((f) => ({
+      ...f,
+      batter: mapName(f.batter),
+      dismissal: replaceDismissalName(f.dismissal, oldName, toName),
+    })),
+    partnership: currentState.partnership
+      ? {
+          ...currentState.partnership,
+          batters: [
+            mapName(currentState.partnership.batters[0]),
+            mapName(currentState.partnership.batters[1]),
+          ] as [string, string],
+        }
+      : currentState.partnership,
+    currentOver: currentState.currentOver.map(mapDelivery),
+    overHistory: currentState.overHistory.map((over) => ({
+      ...over,
+      bowler: mapName(over.bowler),
+      deliveries: over.deliveries.map(mapDelivery),
+    })),
+    ballTracking: currentState.ballTracking?.map((bt) => ({
+      ...bt,
+      batterName: mapName(bt.batterName),
+      bowlerName: mapName(bt.bowlerName),
+    })),
+  }
+}

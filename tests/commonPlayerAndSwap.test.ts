@@ -8,7 +8,7 @@ import {
   validateOpeningSelection,
 } from '../src/utils/validation.ts'
 import { aggregatePlayerStats } from '../src/services/statsService.ts'
-import { emptyExtras, swapActiveBatters } from '../src/services/scoringEngine.ts'
+import { renamePlayerInScore, swapActiveBatters } from '../src/services/scoringEngine.ts'
 import { closeDatabase, setDatabaseFactory } from '../src/services/localDatabase.ts'
 import { matchRepository } from '../src/services/repositories/matchRepository.ts'
 import type { CompletedMatch, ScoreState, SquadPlayer } from '../src/types/match.ts'
@@ -128,12 +128,10 @@ describe('Common Player (odd-number squads) & Self-Bowling Guards', () => {
       fallOfWickets: [],
       battingStats: [],
       bowlerStats: [],
-      extras: emptyExtras(),
       partnership: { runs: 12, balls: 6, batters: ['Nandhu', 'Bharath'] },
-      partnershipHistory: [],
       ballTracking: [],
       dismissedBatters: [],
-      retiredHurtBatters: [],
+      inningsComplete: false,
       freeHit: false,
       wicketStreak: 0,
     }
@@ -193,5 +191,116 @@ describe('Common Player (odd-number squads) & Self-Bowling Guards', () => {
     await matchRepository.deleteMatch('delete-test-1')
     assert.equal(await matchRepository.getMatch('delete-test-1'), null)
     assert.equal((await matchRepository.listMatches()).length, 0)
+  })
+
+  it('7. 7 total players (3 + 3 + 1 common = 4 + 4) passes squad validation cleanly', () => {
+    const home4: SquadPlayer[] = [
+      { name: 'Nandhu', hand: 'Right' },
+      { name: 'Bharath', hand: 'Right' },
+      { name: 'Hari', hand: 'Left' },
+      { name: 'Karan', hand: 'Right', isCommon: true },
+    ]
+    const visitor4: SquadPlayer[] = [
+      { name: 'Mani', hand: 'Left' },
+      { name: 'Viswa', hand: 'Right' },
+      { name: 'Mukul', hand: 'Right' },
+      { name: 'Karan', hand: 'Right', isCommon: true },
+    ]
+    const res = validateSquadsReady(home4, visitor4, 4, 'RCB', 'LSG')
+    assert.equal(res.isValid, true)
+  })
+
+  it('8. renamePlayerInScore renames a player across live score without mutating past match history or stats', () => {
+    const pastMatches: CompletedMatch[] = [
+      {
+        id: 'past-1',
+        savedAt: '2026-11-28T10:00:00.000Z',
+        teamOne: 'RCB',
+        teamTwo: 'LSG',
+        firstBattingHome: true,
+        result: { winner: 'RCB', margin: '10 runs' },
+        firstInningsScore: {
+          runs: 30,
+          wickets: 0,
+          balls: 12,
+          striker: { name: 'Nandhu', runs: 30, balls: 12, fours: 3, sixes: 2, out: false },
+          nonStriker: { name: 'Bharath', runs: 0, balls: 0, fours: 0, sixes: 0, out: false },
+          bowler: { name: 'Mani', balls: 12, runs: 30, wickets: 0 },
+          currentOver: [],
+          overHistory: [],
+          fallOfWickets: [],
+          battingStats: [{ name: 'Nandhu', runs: 30, balls: 12, fours: 3, sixes: 2, out: false }],
+          bowlerStats: [{ name: 'Mani', balls: 12, runs: 30, wickets: 0 }],
+        },
+        secondInningsScore: null,
+      } as unknown as CompletedMatch,
+    ]
+    const pastStatsBefore = aggregatePlayerStats(pastMatches)
+
+    const liveScore: ScoreState = {
+      runs: 18,
+      wickets: 1,
+      balls: 6,
+      striker: { name: 'Nandh', runs: 14, balls: 4, fours: 2, sixes: 1, out: false },
+      nonStriker: { name: 'Bharath', runs: 4, balls: 2, fours: 1, sixes: 0, out: false },
+      bowler: { name: 'Mani', balls: 6, runs: 18, wickets: 1 },
+      currentOver: [
+        {
+          label: 'W',
+          runs: 0,
+          legal: true,
+          wicket: {
+            kind: 'Caught',
+            dismissedBatter: 'striker',
+            dismissedPlayerName: 'Hari',
+            helper: 'Nandh',
+            runsCompleted: 0,
+          },
+        },
+      ],
+      overHistory: [{ number: 1, bowler: 'Nandh', runs: 8, deliveries: [] }],
+      fallOfWickets: [{ score: 10, wicket: 1, batter: 'Hari', dismissal: 'c Nandh b Mani' }],
+      battingStats: [
+        { name: 'Nandh', runs: 14, balls: 4, fours: 2, sixes: 1, out: false },
+        { name: 'Bharath', runs: 4, balls: 2, fours: 1, sixes: 0, out: false },
+        { name: 'Hari', runs: 0, balls: 1, fours: 0, sixes: 0, out: true, dismissal: 'c Nandh b Mani' },
+      ],
+      bowlerStats: [{ name: 'Mani', balls: 6, runs: 18, wickets: 1 }],
+      partnership: { runs: 8, balls: 3, batters: ['Nandh', 'Bharath'] },
+      ballTracking: [
+        {
+          ballNumber: 1,
+          overNumber: 0,
+          ballInOver: 1,
+          batterName: 'Nandh',
+          bowlerName: 'Mani',
+          runs: 4,
+          batterRuns: 4,
+          isBoundary: true,
+          isWicket: false,
+          zone: 'cover',
+          length: 'good_length',
+          timestamp: '2026-12-14T10:00:00.000Z',
+        },
+      ],
+      dismissedBatters: ['Hari'],
+      inningsComplete: false,
+      freeHit: false,
+      wicketStreak: 0,
+    }
+
+    const renamed = renamePlayerInScore(liveScore, 'Nandh', 'Nandhu')
+    assert.equal(renamed.striker.name, 'Nandhu')
+    assert.equal(renamed.battingStats[0].name, 'Nandhu')
+    assert.equal(renamed.battingStats[2].dismissal, 'c Nandhu b Mani')
+    assert.equal(renamed.currentOver[0].wicket?.helper, 'Nandhu')
+    assert.equal(renamed.overHistory[0].bowler, 'Nandhu')
+    assert.equal(renamed.fallOfWickets[0].dismissal, 'c Nandhu b Mani')
+    assert.deepEqual(renamed.partnership?.batters, ['Nandhu', 'Bharath'])
+    assert.equal(renamed.ballTracking?.[0].batterName, 'Nandhu')
+
+    // Original liveScore object was not mutated, and past match stats remain identical
+    assert.equal(liveScore.striker.name, 'Nandh')
+    assert.deepEqual(aggregatePlayerStats(pastMatches), pastStatsBefore)
   })
 })
