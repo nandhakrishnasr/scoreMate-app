@@ -1,5 +1,5 @@
-import type { CompletedMatch, PlayerStat } from '../types/match'
-import { countMaidens } from './scoringEngine'
+import type { CompletedMatch, PlayerStat } from '../types/match.ts'
+import { countMaidens } from './scoringEngine.ts'
 
 export type TeamStat = {
   name: string

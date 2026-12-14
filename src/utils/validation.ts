@@ -269,6 +269,13 @@ export function validateOpeningSelection(
     }
   }
 
+  if (bowlerNorm === strikerNorm || bowlerNorm === nonStrikerNorm) {
+    return {
+      isValid: false,
+      error: 'Opening bowler cannot be one of the opening batters.',
+    }
+  }
+
   const strikerExists = battingRoster.some(
     (p) => normalizeName(p.name).toLowerCase() === strikerNorm
   )

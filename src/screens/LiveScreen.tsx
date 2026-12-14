@@ -227,14 +227,26 @@ export function LiveScreen({
       !score.dismissedBatters.includes(player.name),
   )
   const maxOversPerBowler = matchState.matchRules?.maxOversPerBowler ?? 0
-  const nonConsecutiveBowlers = bowlingRoster.filter(
+  const activeBatters = new Set(
+    [score.striker.name, score.nonStriker.name]
+      .filter(Boolean)
+      .map((n) => n.trim().toLowerCase()),
+  )
+  const nonBattingBowlers = bowlingRoster.filter(
+    (player) => !activeBatters.has(player.name.trim().toLowerCase()),
+  )
+  const nonConsecutiveBowlers = nonBattingBowlers.filter(
     (player) => player.name !== score.bowler.name,
   )
   const quotaEligibleBowlers = nonConsecutiveBowlers.filter(
     (player) => !hasBowlerReachedQuota(score, player.name, maxOversPerBowler),
   )
   const availableBowlers =
-    quotaEligibleBowlers.length > 0 ? quotaEligibleBowlers : nonConsecutiveBowlers
+    quotaEligibleBowlers.length > 0
+      ? quotaEligibleBowlers
+      : nonConsecutiveBowlers.length > 0
+        ? nonConsecutiveBowlers
+        : nonBattingBowlers
 
   const crr = score.balls ? (score.runs / (score.balls / 6)).toFixed(1) : '0.0'
   const runsNeeded = target ? Math.max(0, target - score.runs) : null

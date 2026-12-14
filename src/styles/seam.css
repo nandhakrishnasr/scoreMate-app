@@ -1546,45 +1546,12 @@ body,
 }
 
 /* -------------------------------------------------------------------------- */
-/* 14. Global Flat Overrides for Secondary Screens & Modals (Zero Glow/Blur)  */
+/* 14. App Canvas, Responsive Frame & Analytics Styling                       */
 /* -------------------------------------------------------------------------- */
 
-/* Override ALL legacy dark-mode CSS variables from src/index.css */
-:root,
-:root[data-theme='dark'],
-:root[data-theme='light'] {
-  --text-primary: var(--surface-text) !important;
-  --text-heading: var(--surface-text) !important;
-  --text-secondary: var(--surface-muted) !important;
-  --text-muted: var(--surface-muted) !important;
-  --text-placeholder: var(--surface-muted) !important;
-  --soft: var(--surface-muted) !important;
-  --surface: var(--surface-card) !important;
-  --surface-soft: var(--surface-track) !important;
-  --surface-raised: var(--surface-track) !important;
-  --surface-card: var(--paper) !important;
-  --surface-modal: var(--paper) !important;
-  --surface-sheet: var(--cream) !important;
-  --line-strong: var(--seam) !important;
-  --line-input: var(--line) !important;
-  --accent: var(--seam) !important;
-  --accent-strong: var(--seam) !important;
-  --accent-glow: transparent !important;
-  --green: var(--win) !important;
-  --danger: var(--seam) !important;
-  --glow: transparent !important;
-  --topbar-text: var(--surface-text) !important;
-  --topbar-btn-bg: var(--surface-track) !important;
-  --topbar-btn-text: var(--surface-text) !important;
-  --chart-grid: var(--line) !important;
-  --chart-axis: var(--muted) !important;
-  --chart-line-1: var(--navy) !important;
-  --chart-line-2: var(--seam) !important;
-}
-
 .app-canvas {
-  background: var(--surface-bg) !important;
-  color: var(--surface-text) !important;
+  background: var(--surface-bg);
+  color: var(--surface-text);
   min-height: 100dvh;
   width: 100%;
   display: flex;
@@ -1592,201 +1559,73 @@ body,
   align-items: flex-start;
 }
 
-/* Strip shadows, white-on-cream headings, and neon green from legacy secondary screens */
-.app-shell h1,
-.app-shell h2,
-.app-shell h3,
-.app-shell h4,
-.app-shell strong,
-.app-shell output,
-.app-shell input,
-.app-shell select {
-  color: var(--surface-text);
-}
-
-.app-shell .section-kicker,
-.app-shell .home-kicker,
-.app-shell .eyebrow {
-  color: var(--surface-muted) !important;
-  letter-spacing: 0.8px !important;
-}
-
-.app-shell .toggle-card input:checked + .toggle-mark {
-  background: var(--seam) !important;
-  border-color: var(--seam) !important;
-}
-
-.app-shell .match-option-card,
-.app-shell .team-squad-card,
-.app-shell .squad-card,
-.app-shell .innings-summary-card,
-.app-shell .innings-target-card,
-.app-shell .result-hero-card,
-.app-shell .result-summary-card,
-.app-shell .potm-card,
-.app-shell .potm-suggestion-card,
-.app-shell .analytics-card,
-.app-shell .field-card {
-  background: var(--paper) !important;
-  color: var(--navy) !important;
-  border: 1px solid var(--line) !important;
-  border-radius: var(--radius-card) !important;
-  box-shadow: none !important;
-  background-image: none !important;
-}
-
-.app-shell .innings-target-card,
-.app-shell .potm-suggestion-card {
-  background: var(--ochre) !important;
-  color: var(--ochre-ink) !important;
-  border-color: transparent !important;
-}
-
-.app-shell .innings-target-card *,
-.app-shell .potm-suggestion-card * {
-  color: var(--ochre-ink) !important;
-}
-
-.app-shell .result-check-circle {
-  background: var(--win) !important;
-  color: #FFFFFF !important;
-  box-shadow: none !important;
-}
-
-.app-shell .topbar.sm-header {
-  padding: 20px 18px 12px !important;
-}
-
-.app-shell .sm-header__title {
-  font-family: var(--font-display) !important;
-  font-size: 32px !important;
-  color: var(--surface-text) !important;
-}
-
-.app-shell .sm-back-btn {
-  width: 40px !important;
-  height: 40px !important;
-  border-radius: 50% !important;
-  background: var(--line) !important;
-  color: var(--navy) !important;
-  border: none !important;
-}
-
 @media (min-width: 520px) and (hover: hover) and (pointer: fine) {
   html:not(.capacitor-native) .app-canvas {
-    background: #E8E1D3 !important;
-    padding: 20px 0 !important;
+    background: #E8E1D3;
+    padding: 20px 0;
     align-items: center;
   }
 
   html:not(.capacitor-native) .sw-shell,
-  html:not(.capacitor-native) .app-shell,
-  html:not(.capacitor-native) .login-shell {
-    width: 390px !important;
-    max-width: 390px !important;
-    min-height: min(844px, calc(100dvh - 40px)) !important;
-    border-radius: 34px !important;
-    border: 1.5px solid var(--line) !important;
-    padding-top: 32px !important;
+  html:not(.capacitor-native) .app-shell {
+    width: 390px;
+    max-width: 390px;
+    min-height: min(844px, calc(100dvh - 40px));
+    border-radius: 34px;
+    border: 1.5px solid var(--line);
+    padding-top: 32px;
     overflow: hidden;
   }
 
   html:not(.capacitor-native) .sw-bottom-nav.bottom-nav {
-    bottom: 24px !important;
+    bottom: 24px;
   }
 }
 
 html.capacitor-native .app-canvas {
-  background: var(--surface-bg) !important;
-  padding: 0 !important;
-  align-items: stretch !important;
+  background: var(--surface-bg);
+  padding: 0;
+  align-items: stretch;
 }
 
 html.capacitor-native .sw-shell,
-html.capacitor-native .app-shell,
-html.capacitor-native .login-shell {
-  width: 100% !important;
-  max-width: none !important;
-  min-height: 100dvh !important;
-  margin: 0 !important;
-  border-radius: 0 !important;
-  border: none !important;
-  padding-top: max(20px, env(safe-area-inset-top)) !important;
+html.capacitor-native .app-shell {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  margin: 0;
+  border-radius: 0;
+  border: none;
+  padding-top: max(20px, env(safe-area-inset-top));
 }
 
 html.capacitor-native .sw-bottom-nav.bottom-nav {
-  bottom: max(18px, env(safe-area-inset-bottom)) !important;
-}
-
-.app-shell,
-.login-shell {
-  width: 100% !important;
-  max-width: 430px !important;
-  min-height: 100dvh !important;
-  margin: 0 auto !important;
-  background: var(--surface-bg) !important;
-  color: var(--surface-text) !important;
-  box-shadow: none !important;
-}
-
-.app-shell::before,
-.app-shell::after,
-.app-canvas::before,
-.app-canvas::after {
-  display: none !important;
-  content: none !important;
-}
-
-.topbar,
-.setup-card,
-.live-hero,
-.live-card,
-.settings-modal,
-.settings-card,
-.modal-card,
-.result-card,
-.innings-card,
-.overs-card,
-.rules-pack-card,
-.toggle-card,
-.choice-card {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  box-shadow: none !important;
-  background-image: none !important;
-  background: var(--surface-card) !important;
-  color: var(--surface-text) !important;
-  border: 1px solid var(--surface-line) !important;
-  border-radius: var(--radius-card) !important;
-}
-
-.topbar {
-  background: var(--surface-bg) !important;
-  border: none !important;
-  border-radius: 0 !important;
+  bottom: max(18px, env(safe-area-inset-bottom));
 }
 
 .primary-button {
-  background: var(--seam) !important;
-  color: #FFFFFF !important;
-  border: none !important;
-  border-radius: var(--radius-pill) !important;
+  background: var(--seam);
+  color: #FFFFFF;
+  border: none;
+  border-radius: var(--radius-pill);
   min-height: 50px;
-  font-family: var(--font-body) !important;
-  font-weight: 700 !important;
-  box-shadow: none !important;
+  padding: 0 18px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .secondary-button,
 .ghost-button {
-  background: var(--surface-card) !important;
-  color: var(--surface-text) !important;
-  border: 1px solid var(--surface-line) !important;
-  border-radius: var(--radius-pill) !important;
+  background: var(--surface-card);
+  color: var(--surface-text);
+  border: 1px solid var(--surface-line);
+  border-radius: var(--radius-pill);
   min-height: 46px;
-  font-family: var(--font-body) !important;
-  font-weight: 600 !important;
-  box-shadow: none !important;
+  padding: 0 16px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  cursor: pointer;
 }
 
 select option,
@@ -1797,41 +1636,39 @@ select optgroup {
 
 /* Flat Seam & Whites styling for InningsCharts, WagonWheel & PitchHeatmap */
 .innings-charts {
-  background: var(--paper) !important;
-  border: 1px solid var(--line) !important;
-  border-radius: var(--radius-card) !important;
-  padding: 16px !important;
-  box-shadow: none !important;
-  color: var(--navy) !important;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  color: var(--navy);
 }
 
 .innings-charts .chart-main-title {
-  color: var(--navy) !important;
-  font-family: var(--font-display) !important;
-  font-size: 24px !important;
+  color: var(--navy);
+  font-family: var(--font-display);
+  font-size: 24px;
 }
 
 .innings-charts .analytics-expand-btn {
-  background: var(--line) !important;
-  color: var(--navy) !important;
-  border: none !important;
-  border-radius: 50% !important;
+  background: var(--line);
+  color: var(--navy);
+  border: none;
+  border-radius: 50%;
 }
 
 .innings-charts .chart-card,
 .innings-charts .wagon-wheel-card,
 .innings-charts .pitch-map-card,
 .innings-charts .wagon-zone-row {
-  background: var(--cream) !important;
-  border: 1px solid var(--line) !important;
-  border-radius: 16px !important;
-  box-shadow: none !important;
-  color: var(--navy) !important;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--navy);
 }
 
 .innings-charts .chart-card-header span,
 .innings-charts .chart-legend-item {
-  color: var(--navy) !important;
+  color: var(--navy);
 }
 
 .wagon-wheel-container,
@@ -1843,10 +1680,10 @@ select optgroup {
 }
 
 .wagon-wheel-header h4 {
-  color: var(--navy) !important;
-  font-family: var(--font-display) !important;
-  font-size: 22px !important;
-  margin: 2px 0 0 !important;
+  color: var(--navy);
+  font-family: var(--font-display);
+  font-size: 22px;
+  margin: 2px 0 0;
 }
 
 .wagon-wheel-controls {
@@ -1858,41 +1695,40 @@ select optgroup {
 
 .wagon-wheel-container .chart-select,
 .pitch-heatmap-container .chart-select {
-  background: var(--cream) !important;
-  color: var(--navy) !important;
-  border: 1px solid var(--line) !important;
-  border-radius: var(--radius-pill) !important;
-  padding: 6px 12px !important;
-  font-family: var(--font-body) !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
+  background: var(--cream);
+  color: var(--navy);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  padding: 6px 12px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .wagon-pill-group {
   display: inline-flex;
-  background: var(--line) !important;
-  border-radius: var(--radius-pill) !important;
-  padding: 3px !important;
-  gap: 2px !important;
-  border: none !important;
+  background: var(--line);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+  gap: 2px;
+  border: none;
 }
 
 .wagon-pill {
-  background: transparent !important;
-  color: var(--muted) !important;
-  border: none !important;
-  border-radius: var(--radius-pill) !important;
-  padding: 5px 12px !important;
-  font-family: var(--font-body) !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  box-shadow: none !important;
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 5px 12px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .wagon-pill.active {
-  background: var(--navy) !important;
-  color: var(--cream) !important;
-  box-shadow: none !important;
+  background: var(--navy);
+  color: var(--cream);
 }
 
 .wagon-wheel-legend {
@@ -1904,50 +1740,49 @@ select optgroup {
 }
 
 .wagon-wheel-legend .legend-item {
-  color: var(--muted) !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
 }
 
-.wagon-wheel-legend .legend-dot.six { background: #FF4D5E !important; box-shadow: none !important; }
-.wagon-wheel-legend .legend-dot.four { background: #D9B26A !important; box-shadow: none !important; }
-.wagon-wheel-legend .legend-dot.runs { background: var(--navy) !important; box-shadow: none !important; }
-.wagon-wheel-legend .legend-dot.dot { background: #8FA0BA !important; box-shadow: none !important; }
-.wagon-wheel-legend .legend-dot.wicket { background: var(--seam) !important; box-shadow: none !important; }
+.wagon-wheel-legend .legend-dot.six { background: #FF4D5E; }
+.wagon-wheel-legend .legend-dot.four { background: #D9B26A; }
+.wagon-wheel-legend .legend-dot.runs { background: var(--navy); }
+.wagon-wheel-legend .legend-dot.dot { background: #8FA0BA; }
+.wagon-wheel-legend .legend-dot.wicket { background: var(--seam); }
 
 .wagon-zone-card,
 .pitch-length-card {
-  background: var(--cream) !important;
-  border: 1px solid var(--line) !important;
-  border-radius: 14px !important;
-  padding: 10px 12px !important;
-  box-shadow: none !important;
-  color: var(--navy) !important;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  color: var(--navy);
 }
 
 .wagon-zone-card.highlight,
 .pitch-length-card.highlight {
-  border-color: var(--seam) !important;
-  background: var(--paper) !important;
+  border-color: var(--seam);
+  background: var(--paper);
 }
 
 .wagon-zone-card .zone-name,
 .pitch-length-card .length-name {
-  color: var(--navy) !important;
-  font-weight: 700 !important;
+  color: var(--navy);
+  font-weight: 700;
 }
 
 .wagon-zone-card .zone-pct,
 .pitch-length-card .length-pct {
-  color: var(--seam) !important;
-  font-weight: 700 !important;
+  color: var(--seam);
+  font-weight: 700;
 }
 
 .wagon-zone-card .zone-card-stats strong,
 .pitch-length-card .length-card-stats strong {
-  color: var(--navy) !important;
-  font-family: var(--font-display) !important;
-  font-size: 20px !important;
+  color: var(--navy);
+  font-family: var(--font-display);
+  font-size: 20px;
 }
 
 .wagon-zone-card .zone-card-stats span,
@@ -1955,18 +1790,18 @@ select optgroup {
 .pitch-length-card .length-card-stats span,
 .pitch-length-card .length-card-stats small,
 .pitch-length-card .dot-count {
-  color: var(--muted) !important;
+  color: var(--muted);
 }
 
 .wagon-zone-card .four-tag {
-  background: var(--ochre) !important;
-  color: var(--ochre-ink) !important;
-  border: none !important;
+  background: var(--ochre);
+  color: var(--ochre-ink);
+  border: none;
 }
 
 .wagon-zone-card .six-tag,
 .pitch-length-card .wicket-count {
-  background: var(--seam) !important;
-  color: #FFFFFF !important;
-  border: none !important;
+  background: var(--seam);
+  color: #FFFFFF;
+  border: none;
 }
