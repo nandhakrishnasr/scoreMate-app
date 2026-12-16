@@ -98,7 +98,8 @@ export const firestoreService = {
       throw new FirestoreError('Missing uid or matchId for setMatch', 'INVALID_ARGUMENT')
     }
     try {
-      const canonical = stripSyncMetadata(record as unknown as Record<string, unknown>)
+      const recordWithoutHistory: PersistedMatchRecord = { ...record, history: [] }
+      const canonical = stripSyncMetadata(recordWithoutHistory as unknown as Record<string, unknown>)
       await activeAdapter.setDoc(canonical, 'users', uid, 'matches', matchId)
     } catch (err) {
       throw new FirestoreError(`Failed to save match ${matchId} to Firestore`, 'SET_MATCH_FAILED', err)

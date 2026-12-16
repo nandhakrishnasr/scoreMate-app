@@ -58,7 +58,7 @@ export function useScoring(options: UseScoringOptions) {
     const score = options.score
     if (!score || score.balls >= options.maxBalls || score.inningsComplete || nextBatterOpen || nextBowlerOpen) return
 
-    options.setHistory((items) => [...items.slice(-29), structuredClone(score)])
+    options.setHistory((items) => [...items.slice(-29), score])
 
     const result = processDelivery(score, input, {
       maxBalls: options.maxBalls,
@@ -300,9 +300,10 @@ export function useScoring(options: UseScoringOptions) {
   }
 
   function swapBatters() {
-    if (!options.score?.nonStriker.name) return
-    options.setHistory((items) => [...items.slice(-29), structuredClone(options.score!)])
-    options.setScore(swapActiveBatters(options.score))
+    const score = options.score
+    if (!score?.nonStriker.name) return
+    options.setHistory((items) => [...items.slice(-29), score])
+    options.setScore(swapActiveBatters(score))
   }
 
   function retireBatter(
@@ -310,10 +311,11 @@ export function useScoring(options: UseScoringOptions) {
     statusEvent: BatterStatusEvent = 'Retired Hurt',
     incomingPlayerName = 'Choose next batter',
   ) {
-    if (!options.score || !playerName) return
-    options.setHistory((items) => [...items.slice(-29), structuredClone(options.score!)])
+    const score = options.score
+    if (!score || !playerName) return
+    options.setHistory((items) => [...items.slice(-29), score])
     const nextState = processBatterStatusEvent(
-      options.score,
+      score,
       statusEvent,
       playerName,
       incomingPlayerName,
