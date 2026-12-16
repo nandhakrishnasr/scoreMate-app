@@ -11,12 +11,7 @@ import { persistSquadToRepositories } from '../services/squadService'
 import type { MatchState } from '../context/MatchContext'
 import { DEFAULT_MATCH_RULES, type CompletedMatch, type MatchResult, type ScoreState } from '../types/match'
 import { validateTeamMatchup, validateOpeningSelection } from '../utils/validation'
-import {
-  cancelPendingCloudPublish,
-  generateLiveShareCode,
-  publishLiveMatchSnapshot,
-  stopCloudLiveMatch,
-} from '../services/liveStreamCloudService'
+import { generateLiveShareCode } from '../utils/liveStreamUtils'
 import type { LiveMatchSnapshot } from '../types/match'
 
 function syncMatchIfAuthenticated(targetMatchId: string): void {
@@ -157,7 +152,9 @@ export function useMatchCoordinator(matchState: MatchState) {
     return () => {
       cloudPublishSeqRef.current += 1
       lastPublishedSnapshotRef.current = null
-      cancelPendingCloudPublish(cloudShareCode)
+      void import('../services/liveStreamCloudService').then(({ cancelPendingCloudPublish }) => {
+        cancelPendingCloudPublish(cloudShareCode)
+      })
     }
   }, [cloudShareCode])
 
@@ -216,9 +213,12 @@ export function useMatchCoordinator(matchState: MatchState) {
     setMilestone('')
     setShareImage(null)
     if (cloudShareCode) {
+      const codeToStop = cloudShareCode
       cloudPublishSeqRef.current += 1
       lastPublishedSnapshotRef.current = null
-      void stopCloudLiveMatch(cloudShareCode)
+      void import('../services/liveStreamCloudService').then(({ stopCloudLiveMatch }) =>
+        stopCloudLiveMatch(codeToStop),
+      )
       setCloudShareCode(null)
       setCloudStreamError(null)
     }
@@ -492,9 +492,12 @@ export function useMatchCoordinator(matchState: MatchState) {
         setIsFinishing(false)
         pendingFinalScoreRef.current = null
         if (cloudShareCode) {
+          const codeToStop = cloudShareCode
           cloudPublishSeqRef.current += 1
           lastPublishedSnapshotRef.current = null
-          void stopCloudLiveMatch(cloudShareCode)
+          void import('../services/liveStreamCloudService').then(({ stopCloudLiveMatch }) =>
+            stopCloudLiveMatch(codeToStop),
+          )
           setCloudShareCode(null)
           setCloudStreamError(null)
         }
@@ -637,17 +640,22 @@ export function useMatchCoordinator(matchState: MatchState) {
       if (lastPublishedSnapshotRef.current === snapshot) return
       lastPublishedSnapshotRef.current = snapshot
       const seq = ++cloudPublishSeqRef.current
-      void publishLiveMatchSnapshot(cloudShareCode, snapshot).then((res) => {
-        if (seq !== cloudPublishSeqRef.current) return
-        if (!res.ok && res.error) {
-          if (lastPublishedSnapshotRef.current === snapshot) {
-            lastPublishedSnapshotRef.current = null
+      void import('../services/liveStreamCloudService')
+        .then(({ publishLiveMatchSnapshot }) => {
+          if (seq !== cloudPublishSeqRef.current) return null
+          return publishLiveMatchSnapshot(cloudShareCode, snapshot)
+        })
+        .then((res) => {
+          if (!res || seq !== cloudPublishSeqRef.current) return
+          if (!res.ok && res.error) {
+            if (lastPublishedSnapshotRef.current === snapshot) {
+              lastPublishedSnapshotRef.current = null
+            }
+            setCloudStreamError(res.error)
+          } else {
+            setCloudStreamError(null)
           }
-          setCloudStreamError(res.error)
-        } else {
-          setCloudStreamError(null)
-        }
-      })
+        })
     },
     [cloudShareCode],
   )
