@@ -162,6 +162,9 @@ export function LiveScreen({
 
   useEffect(() => {
     broadcastChannelRef.current?.broadcast(currentSnapshot)
+  }, [currentSnapshot])
+
+  useEffect(() => {
     onPublishCloudSnapshot?.(currentSnapshot)
   }, [currentSnapshot, onPublishCloudSnapshot])
 

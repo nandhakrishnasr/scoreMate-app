@@ -195,7 +195,7 @@ export function useMatchState(): MatchState {
           if (active.matchRules) setMatchRules({ ...DEFAULT_MATCH_RULES, ...active.matchRules })
           setVenue(active.venue); setCompetition(active.competition); setTossCaller(active.tossCaller); setTossCall(active.tossCall); setTossWinner(active.tossWinner); setDecision(active.decision)
           setHomePlayers(active.homePlayers); setVisitorPlayers(active.visitorPlayers); setOpeningStriker(active.openingStriker); setOpeningNonStriker(active.openingNonStriker); setOpeningBowler(active.openingBowler)
-          setScore(active.score); setHistory(active.history); setInningsNumber(active.inningsNumber); setFirstBattingHome(active.firstBattingHome); setFirstInningsScore(active.firstInningsScore); setMatchResult(active.matchResult); setBattingRoster(active.battingRoster); setBowlingRoster(active.bowlingRoster)
+          setScore(active.score); setHistory(Array.isArray(active.history) ? active.history : []); setInningsNumber(active.inningsNumber); setFirstBattingHome(active.firstBattingHome); setFirstInningsScore(active.firstInningsScore); setMatchResult(active.matchResult); setBattingRoster(active.battingRoster); setBowlingRoster(active.bowlingRoster)
         } else if (isMounted) {
           const saved = localStorage.getItem(ACTIVE_MATCH_KEY)
           if (saved) {
@@ -303,7 +303,7 @@ export function useMatchState(): MatchState {
       openingNonStriker,
       openingBowler,
       score,
-      history,
+      history: [],
       inningsNumber,
       firstBattingHome,
       firstInningsScore,
@@ -346,7 +346,6 @@ export function useMatchState(): MatchState {
     openingNonStriker,
     openingBowler,
     score,
-    history,
     inningsNumber,
     firstBattingHome,
     firstInningsScore,

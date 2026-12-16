@@ -251,6 +251,7 @@ export function PlayersScreen(props: PlayersScreenProps) {
 
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         <Chip
+          mode="action"
           disabled={isPulling === team}
           onClick={() => { void handlePullPreviousSquad(team, teamName) }}
         >
@@ -350,6 +351,7 @@ export function PlayersScreen(props: PlayersScreenProps) {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
             <Chip
+              mode="action"
               disabled={teamLimit <= Math.max(2, props.homePlayers.length, props.visitorPlayers.length)}
               onClick={() => adjustTeamSize(-1)}
             >
@@ -359,6 +361,7 @@ export function PlayersScreen(props: PlayersScreenProps) {
               {teamLimit}
             </strong>
             <Chip
+              mode="action"
               disabled={teamLimit >= 15}
               onClick={() => adjustTeamSize(1)}
             >
@@ -379,7 +382,8 @@ export function PlayersScreen(props: PlayersScreenProps) {
             </span>
           </div>
           <Chip
-            active
+            mode="action"
+            emphasis
             onClick={() => openPlayerForm('home', undefined, undefined, true)}
           >
             + Common

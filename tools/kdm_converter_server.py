@@ -374,9 +374,20 @@ HTML_PAGE = """<!DOCTYPE html>
       previewBox.classList.remove('show');
 
       try {
-        const res = await fetch(`/api/convert?key=${encodeURIComponent(key)}`, {
+        const headers = { 'Content-Type': 'application/octet-stream' };
+        if (key) {
+          if (/^[\\x00-\\x7F]*$/.test(key)) {
+            headers['X-KDM-Key'] = key;
+          } else {
+            const bytes = new TextEncoder().encode(key);
+            let binary = '';
+            for (const b of bytes) binary += String.fromCharCode(b);
+            headers['X-KDM-Key-B64'] = btoa(binary);
+          }
+        }
+        const res = await fetch('/api/convert', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/octet-stream' },
+          headers,
           body: selectedFile,
         });
 
@@ -442,11 +453,21 @@ HTML_PAGE = """<!DOCTYPE html>
 """
 
 
+def _redact_query_strings(message: str) -> str:
+    redacted = re.sub(
+        r'("?[A-Z]+\s+/[^\s"?]*)\?[^"]*?(?=\s+HTTP/\d(?:\.\d)?"|")',
+        r"\1",
+        message,
+    )
+    return re.sub(r"(/[^\s\"'?]*)\?[^\s\"']*", r"\1", redacted)
+
+
 class ConverterHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-        sys.stderr.write(f"[kdm-converter] {format % args}\n")
+        message = _redact_query_strings(format % args)
+        sys.stderr.write(f"[kdm-converter] {message}\n")
 
     def _send_json(self, status_code: int, payload: dict[str, Any]) -> None:
         encoded = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -493,14 +514,34 @@ class ConverterHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "Not found"})
             return
 
+        params = parse_qs(parsed.query, keep_blank_values=True)
+        if "key" in params:
+            self._send_json(
+                400,
+                {
+                    "error": (
+                        "Passing the database key in the query string is not allowed. "
+                        "Send it in the X-KDM-Key request header instead."
+                    )
+                },
+            )
+            return
+
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0:
                 self._send_json(400, {"error": "Uploaded file is empty."})
                 return
 
-            params = parse_qs(parsed.query)
-            key = (params.get("key") or [""])[0]
+            key_b64 = self.headers.get("X-KDM-Key-B64", "").strip()
+            if key_b64:
+                try:
+                    key = base64.b64decode(key_b64, validate=True).decode("utf-8")
+                except Exception:
+                    self._send_json(400, {"error": "Invalid X-KDM-Key-B64 header."})
+                    return
+            else:
+                key = self.headers.get("X-KDM-Key", "")
 
             with tempfile.TemporaryDirectory() as tmp:
                 upload_path = os.path.join(tmp, "upload.bin")

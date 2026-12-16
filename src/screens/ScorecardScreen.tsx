@@ -170,7 +170,7 @@ export function ScorecardScreen({
         title="Match story"
         onBack={onBack}
         right={
-          <Chip active onClick={() => setShareOpen(true)}>
+          <Chip mode="action" emphasis onClick={() => setShareOpen(true)}>
             Share
           </Chip>
         }
@@ -222,7 +222,7 @@ export function ScorecardScreen({
                   {topBatter.name}
                 </strong>
               </div>
-              <Chip tone="ochre">
+              <Chip mode="badge" tone="ochre">
                 {topBatter.runs} ({topBatter.balls})
               </Chip>
             </div>
