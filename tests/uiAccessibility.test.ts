@@ -109,9 +109,9 @@ describe('UI Accessibility — Explicit ARIA Roles & Split Chip Controls', () =>
         }),
         'utf8'
       )
-      const tscBin = path.join(ROOT_DIR, 'node_modules/.bin/tsc')
+      const tscScript = path.join(ROOT_DIR, 'node_modules/typescript/bin/tsc')
       try {
-        execFileSync(tscBin, ['--project', testTsconfig, '--noEmit'], {
+        execFileSync(process.execPath, [tscScript, '--project', testTsconfig, '--noEmit'], {
           cwd: ROOT_DIR,
           encoding: 'utf8',
           stdio: 'pipe',
