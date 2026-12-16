@@ -1,5 +1,6 @@
-import { useState, useRef, type ChangeEvent } from 'react'
+import { useId, useState, useRef, type ChangeEvent } from 'react'
 import Icon from '../Icon'
+import { ModalContainer } from '../ui'
 import { useAuth } from '../../context/AuthContext'
 import { RestoreConfirmModal } from './RestoreConfirmModal'
 import {
@@ -42,6 +43,7 @@ export function SettingsModal({
   const [pendingRestoreSummary, setPendingRestoreSummary] = useState<BackupInspectionSummary | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const titleId = useId()
   const isBusy = operation !== 'idle'
 
   async function handleLocalExport() {
@@ -139,14 +141,22 @@ export function SettingsModal({
   }
 
   return (
-    <div className="settings-backdrop" onClick={onClose}>
-      <section className="settings-modal" onClick={(event) => event.stopPropagation()}>
+    <>
+      <ModalContainer
+        open
+        onClose={onClose}
+        dismissible={!isBusy}
+        ariaLabelledBy={titleId}
+        backdropClassName="settings-backdrop"
+        modalClassName="settings-modal"
+        as="section"
+      >
         <button className="sheet-close" onClick={onClose} aria-label="Close settings" disabled={isBusy}>
           <Icon name="x" size={16} />
         </button>
         <div className="settings-head">
           <span className="section-kicker">ScoreMate</span>
-          <h3>App Settings</h3>
+          <h3 id={titleId}>App Settings</h3>
         </div>
 
         {/* Status Message Banner */}
@@ -322,7 +332,7 @@ export function SettingsModal({
             </div>
           </div>
         </div>
-      </section>
+      </ModalContainer>
 
       {/* Restore Confirmation Dialog */}
       <RestoreConfirmModal
@@ -336,7 +346,7 @@ export function SettingsModal({
         }}
         onConfirm={handleConfirmRestore}
       />
-    </div>
+    </>
   )
 }
 

@@ -7,7 +7,14 @@ import type {
 } from 'react'
 import Icon from '../Icon'
 
-export { BottomSheet, Dialog, type BottomSheetProps, type DialogProps } from './Overlays'
+export {
+  BottomSheet,
+  Dialog,
+  ModalContainer,
+  type BottomSheetProps,
+  type DialogProps,
+  type ModalContainerProps,
+} from './Overlays'
 export {
   ShotField,
   RunWorm,
