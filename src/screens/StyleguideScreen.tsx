@@ -73,7 +73,7 @@ export function StyleguideScreen({ onExit }: { onExit: () => void }) {
         <Chip active={chip === 'all'} onClick={() => setChip('all')}>All</Chip>
         <Chip active={chip === 'top'} onClick={() => setChip('top')}>Top rated</Chip>
         <Chip active={chip === 'pts'} onClick={() => setChip('pts')}>Points &amp; NRR</Chip>
-        <Chip tone="ochre">Player of Match</Chip>
+        <Chip mode="badge" tone="ochre">Player of Match</Chip>
       </ChipRow>
 
       {/* HeroCard + FlipDigits + BallPips + StatBar */}

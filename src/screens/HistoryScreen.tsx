@@ -201,7 +201,7 @@ export function HistoryScreen({
         right={
           <>
             <span className="sw-status-chip tabular-nums">{matches.length}</span>
-            <Chip onClick={() => setFilterSheetOpen(true)}>
+            <Chip mode="action" onClick={() => setFilterSheetOpen(true)}>
               {teamFilter === 'ALL' ? 'Filter' : teamFilter}
             </Chip>
           </>
@@ -383,10 +383,11 @@ export function HistoryScreen({
                     </span>
                   </button>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <Chip onClick={() => setPosterMatch(match)}>Poster</Chip>
-                    <Chip onClick={() => exportMatchCsv(match)}>CSV</Chip>
-                    <Chip onClick={() => exportMatchImage(match)}>Image</Chip>
+                    <Chip mode="action" onClick={() => setPosterMatch(match)}>Poster</Chip>
+                    <Chip mode="action" onClick={() => exportMatchCsv(match)}>CSV</Chip>
+                    <Chip mode="action" onClick={() => exportMatchImage(match)}>Image</Chip>
                     <Chip
+                      mode="action"
                       onClick={() => setMatchToDelete(match)}
                       style={{ color: 'var(--seam)' }}
                     >
