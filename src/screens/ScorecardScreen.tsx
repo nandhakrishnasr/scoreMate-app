@@ -259,7 +259,7 @@ export function ScorecardScreen({
           </Card>
 
           <Card className="sw-stack" style={{ gap: '10px' }}>
-            <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+            <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>
               KEY MOMENTS
             </span>
             {keyMoments.map((moment, idx) => (
@@ -272,7 +272,7 @@ export function ScorecardScreen({
                     width: '8px',
                     height: '8px',
                     borderRadius: '50%',
-                    background: 'var(--seam)',
+                    background: 'var(--surface-accent)',
                     flexShrink: 0,
                   }}
                 />
@@ -412,7 +412,7 @@ export function ScorecardScreen({
                       </td>
                       <td>{countMaidens(activeInnings, bowler.name)}</td>
                       <td>{bowler.runs}</td>
-                      <td style={{ color: bowler.wickets > 0 ? 'var(--seam)' : undefined, fontWeight: 700 }}>
+                      <td style={{ color: bowler.wickets > 0 ? 'var(--surface-accent)' : undefined, fontWeight: 700 }}>
                         {bowler.wickets}
                       </td>
                       <td>{econ}</td>
@@ -475,7 +475,7 @@ export function ScorecardScreen({
             </span>
             <span className="sw-display" style={{ fontSize: '24px' }}>
               {activeInnings.partnership?.runs ?? 0}{' '}
-              <span style={{ fontFamily: 'var(--font-body)', fontSize: '12px', color: 'var(--muted)' }}>
+              <span style={{ fontFamily: 'var(--font-body)', fontSize: '12px', color: 'var(--surface-muted)' }}>
                 ({activeInnings.partnership?.balls ?? 0})
               </span>
             </span>

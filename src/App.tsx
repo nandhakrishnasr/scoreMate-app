@@ -656,7 +656,7 @@ function AppContent() {
         background: 'var(--bg)',
       }}
     >
-      <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
+      <p style={{ color: 'var(--surface-muted)', fontSize: '13px', margin: 0 }}>
         Loading…
       </p>
     </div>
@@ -701,7 +701,7 @@ function AppContent() {
             alt="ScoreMate"
             style={{ width: '64px', height: '64px', marginBottom: '16px' }}
           />
-          <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
+          <p style={{ color: 'var(--surface-muted)', fontSize: '13px', margin: 0 }}>
             Starting ScoreMate…
           </p>
         </div>

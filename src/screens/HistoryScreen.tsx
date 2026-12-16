@@ -388,7 +388,7 @@ export function HistoryScreen({
                     <Chip onClick={() => exportMatchImage(match)}>Image</Chip>
                     <Chip
                       onClick={() => setMatchToDelete(match)}
-                      style={{ color: 'var(--seam)' }}
+                      style={{ color: 'var(--surface-accent)' }}
                     >
                       Delete
                     </Chip>

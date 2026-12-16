@@ -170,7 +170,7 @@ export function ResultScreen({
 
       {result.winner === 'Match Tied' && onStartSuperOver && (
         <Card variant="dashed-seam" className="sw-stack" style={{ gap: '8px' }}>
-          <span className="sw-micro" style={{ color: 'var(--seam)' }}>
+          <span className="sw-micro" style={{ color: 'var(--surface-accent)' }}>
             TIE-BREAKER
           </span>
           <strong style={{ fontSize: '16px' }}>Scores are level — play a Super Over</strong>

@@ -12,11 +12,11 @@
   --cream: #F6F1E7;
   --paper: #FFFDF8;
   --navy: #0F1B2D;
-  --muted: #5B6478;
+  --muted: #4A5266;
   --line: #E7DFCD;
   --seam: #D1273B;
   --seam-40: rgba(209, 39, 59, 0.4);
-  --seam-bright: #FF4D5E;
+  --seam-bright: #FF6675;
   --ochre: #D9B26A;
   --ochre-ink: #3A2E12;
   --win: #2E7D4F;
@@ -31,9 +31,9 @@
   --nv-tile: #1C2C47;
   --nv-track: #26385A;
   --nv-line: #3A4C6B;
-  --nv-muted: #8FA0BA;
+  --nv-muted: #A7B7CF;
   --nv-text: #F6F1E7;
-  --six: #E5384A;
+  --six: #C81E32;
 
   /* --- Scrim --- */
   --scrim: rgba(15, 27, 45, 0.6);
@@ -100,6 +100,16 @@
   --surface-muted: var(--muted);
   --surface-accent: var(--seam);
   --surface-focus: var(--seam);
+  --surface-win: var(--win);
+  --surface-control-border: #7A7265;
+  --surface-toggle-knob: var(--paper);
+  --chart-axis: #4A5266;
+  --chart-grid: #D8CEBC;
+  --chart-line-1: #0F7A52;
+  --chart-line-2: #0369A1;
+  --surface-modal: var(--paper);
+  --text-primary: var(--navy);
+  --text-muted: var(--muted);
 
   /* --- Compatibility Bridge (keeps existing screens readable during migration) --- */
   --bg: var(--surface-bg);
@@ -130,6 +140,16 @@
   --surface-muted: var(--muted);
   --surface-accent: var(--seam);
   --surface-focus: var(--seam);
+  --surface-win: var(--win);
+  --surface-control-border: #7A7265;
+  --surface-toggle-knob: var(--paper);
+  --chart-axis: #4A5266;
+  --chart-grid: #D8CEBC;
+  --chart-line-1: #0F7A52;
+  --chart-line-2: #0369A1;
+  --surface-modal: var(--paper);
+  --text-primary: var(--navy);
+  --text-muted: var(--muted);
   --bg: var(--cream);
   --card: var(--paper);
 }
@@ -147,6 +167,16 @@
   --surface-muted: var(--nv-muted);
   --surface-accent: var(--seam-bright);
   --surface-focus: var(--seam-bright);
+  --surface-win: #4ADE80;
+  --surface-control-border: #6B80A3;
+  --surface-toggle-knob: var(--nv-bg);
+  --chart-axis: #A7B7CF;
+  --chart-grid: var(--nv-line);
+  --chart-line-1: #34D399;
+  --chart-line-2: #38BDF8;
+  --surface-modal: var(--nv-bg);
+  --text-primary: var(--nv-text);
+  --text-muted: var(--nv-muted);
   --bg: var(--nv-bg);
   --card: var(--nv-card);
 }

@@ -85,7 +85,7 @@ export function InningsBreakScreen({
         <PrimaryButton
           variant="ghost"
           size="small"
-          style={{ borderColor: 'var(--seam)', color: 'var(--seam)' }}
+          style={{ borderColor: 'var(--surface-accent)', color: 'var(--surface-accent)' }}
           onClick={() => setEndMatchPending(true)}
         >
           End match

@@ -181,12 +181,12 @@ export function RunWorm({
   return (
     <div className="sw-stack" style={{ gap: '8px' }}>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} aria-hidden="true">
-        <line x1={padX} y1={H - padY} x2={W - padX} y2={H - padY} stroke="var(--line)" strokeWidth="1" />
-        <line x1={padX} y1={H / 2} x2={W - padX} y2={H / 2} stroke="var(--line)" strokeWidth="1" strokeDasharray="3 4" />
+        <line x1={padX} y1={H - padY} x2={W - padX} y2={H - padY} stroke="var(--surface-line)" strokeWidth="1" />
+        <line x1={padX} y1={H / 2} x2={W - padX} y2={H / 2} stroke="var(--surface-line)" strokeWidth="1" strokeDasharray="3 4" />
         {firstSeries.length > 0 && (
           <polyline
             fill="none"
-            stroke="var(--navy)"
+            stroke="var(--surface-text)"
             strokeWidth="2.5"
             points={firstPoints}
           />
@@ -194,7 +194,7 @@ export function RunWorm({
         {secondPoints && (
           <polyline
             fill="none"
-            stroke="var(--seam)"
+            stroke="var(--surface-accent)"
             strokeWidth="2.5"
             strokeDasharray="6 4"
             points={secondPoints}
@@ -204,20 +204,20 @@ export function RunWorm({
           const val = firstSeries[ov - 1]
           if (val === undefined) return null
           const [cx, cy] = toPoint(ov - 1, val).split(',')
-          return <circle key={`f-${ov}`} cx={cx} cy={cy} r="4" fill="var(--navy)" />
+          return <circle key={`f-${ov}`} cx={cx} cy={cy} r="4" fill="var(--surface-text)" />
         })}
         {secondWicketOvers.map((ov) => {
           const val = secondSeries[ov - 1]
           if (val === undefined) return null
           const [cx, cy] = toPoint(ov - 1, val).split(',')
-          return <circle key={`s-${ov}`} cx={cx} cy={cy} r="4" fill="var(--seam)" />
+          return <circle key={`s-${ov}`} cx={cx} cy={cy} r="4" fill="var(--surface-accent)" />
         })}
       </svg>
       <p className="sr-only">{summaryText}</p>
       <div style={{ display: 'flex', gap: '14px', fontSize: '12px', fontWeight: 600 }}>
-        <span style={{ color: 'var(--navy)' }}>— {firstLabel}</span>
+        <span style={{ color: 'var(--surface-text)' }}>— {firstLabel}</span>
         {secondLabel && secondSeries.length > 0 && (
-          <span style={{ color: 'var(--seam)' }}>-- {secondLabel}</span>
+          <span style={{ color: 'var(--surface-accent)' }}>-- {secondLabel}</span>
         )}
       </div>
     </div>

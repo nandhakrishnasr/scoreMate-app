@@ -237,7 +237,7 @@ export function PlayersScreen(props: PlayersScreenProps) {
     <Card className="sw-stack" style={{ gap: '10px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         <div>
-          <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+          <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>
             {label}
           </span>
           <strong className="sw-display" style={{ fontSize: '26px', display: 'block', marginTop: '2px' }}>
@@ -284,7 +284,7 @@ export function PlayersScreen(props: PlayersScreenProps) {
                 style={{
                   border: 'none',
                   background: 'transparent',
-                  color: 'var(--seam)',
+                  color: 'var(--surface-accent)',
                   fontSize: '20px',
                   fontWeight: 700,
                   minWidth: '44px',
@@ -391,7 +391,7 @@ export function PlayersScreen(props: PlayersScreenProps) {
       {renderTeamSquadCard('visitor', 'VISITOR TEAM', visitorTeam, props.visitorPlayers)}
 
       {playerMessage && (
-        <p style={{ color: 'var(--seam)', fontSize: '13px', fontWeight: 600, margin: 0 }}>
+        <p style={{ color: 'var(--surface-accent)', fontSize: '13px', fontWeight: 600, margin: 0 }}>
           {playerMessage}
         </p>
       )}

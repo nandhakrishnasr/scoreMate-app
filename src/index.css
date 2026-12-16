@@ -59,6 +59,18 @@ body,
   overflow-y: auto;
   background: var(--paper, #FFFDF8);
   color: var(--navy, #0F1B2D);
+  --surface-bg: var(--cream);
+  --surface-card: var(--paper);
+  --surface-tile: var(--cream);
+  --surface-track: var(--line);
+  --surface-line: var(--line);
+  --surface-text: var(--navy);
+  --surface-muted: var(--muted);
+  --surface-accent: var(--seam);
+  --surface-focus: var(--seam);
+  --surface-win: var(--win);
+  --surface-control-border: #7A7265;
+  --surface-toggle-knob: var(--paper);
   border: 1px solid var(--line, #E7DFCD);
   border-radius: 26px;
   padding: 20px;

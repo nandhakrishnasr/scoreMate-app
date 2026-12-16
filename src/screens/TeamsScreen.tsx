@@ -188,7 +188,7 @@ export function TeamsScreen({ matches, stats: propStats, setScreen }: TeamsScree
         </HeroCard>
 
         <Card className="sw-stack" style={{ gap: '10px' }}>
-          <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+          <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>
             HEAD TO HEAD
           </span>
           <SelectField
@@ -507,7 +507,7 @@ export function TeamsScreen({ matches, stats: propStats, setScreen }: TeamsScree
                   height: '36px',
                   borderRadius: '50%',
                   background: hex,
-                  border: newTeamColor === hex ? '3px solid var(--seam)' : '2px solid transparent',
+                  border: newTeamColor === hex ? '3px solid var(--surface-accent)' : '2px solid transparent',
                   cursor: 'pointer',
                 }}
               />
