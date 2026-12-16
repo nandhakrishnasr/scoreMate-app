@@ -180,4 +180,54 @@ describe('Phase D — Gully Rules Pack, Tournament NRR/Caps & Cloud Live Stream'
     assert.equal(extractCloudLiveCodeFromUrl(url), code)
     assert.equal(extractCloudLiveCodeFromUrl('https://scoremate.app/#other=123'), null)
   })
+
+  it('Cloud Live Stream: default share codes use crypto.getRandomValues and 10-12 char length', () => {
+    const originalRandom = Math.random
+    const originalGetRandomValues = globalThis.crypto.getRandomValues
+    let cryptoCalls = 0
+
+    Math.random = () => 0
+    globalThis.crypto.getRandomValues = ((array: ArrayBufferView) => {
+      cryptoCalls += 1
+      return originalGetRandomValues.call(globalThis.crypto, array)
+    }) as typeof globalThis.crypto.getRandomValues
+
+    try {
+      const code1 = generateLiveShareCode()
+      const code2 = generateLiveShareCode()
+
+      assert.match(code1, /^[A-Z0-9]{10,12}$/)
+      assert.match(code2, /^[A-Z0-9]{10,12}$/)
+      assert.ok(cryptoCalls > 0, 'Expected crypto.getRandomValues to be called')
+      assert.notEqual(code1, code2)
+
+      const url = buildCloudLiveUrl(code1, 'https://scoremate.app/')
+      assert.equal(extractCloudLiveCodeFromUrl(url), code1)
+    } finally {
+      Math.random = originalRandom
+      globalThis.crypto.getRandomValues = originalGetRandomValues
+    }
+  })
+
+  it('Cloud Live Stream: rejects invalid lengths and missing Web Crypto', () => {
+    assert.throws(() => generateLiveShareCode(3), RangeError)
+    assert.throws(() => generateLiveShareCode(13), RangeError)
+    assert.throws(() => generateLiveShareCode(6.5), RangeError)
+    assert.throws(() => generateLiveShareCode(Number.NaN), RangeError)
+
+    const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto')
+    Object.defineProperty(globalThis, 'crypto', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    })
+
+    try {
+      assert.throws(() => generateLiveShareCode(), /crypto\.getRandomValues/i)
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(globalThis, 'crypto', originalDescriptor)
+      }
+    }
+  })
 })
