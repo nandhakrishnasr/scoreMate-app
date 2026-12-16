@@ -23,8 +23,7 @@ import { deliverFile } from '../utils/fileDelivery'
 import { Capacitor } from '@capacitor/core'
 import { PosterModal } from '../components/modals/PosterModal'
 import { openDatabase, isIndexedDBAvailable } from '../services/localDatabase'
-import { firebaseAuth } from '../services/firebase'
-import { firestoreService } from '../services/firestore'
+import { getCurrentUid } from '../services/firebase'
 import { STORES } from '../types/database'
 
 export interface HistoryScreenProps {
@@ -90,9 +89,11 @@ export function HistoryScreen({
         // ignore IDB delete warning
       }
     }
-    const uid = firebaseAuth.currentUser?.uid
+    const uid = getCurrentUid()
     if (uid) {
-      void firestoreService.deleteMatch(uid, match.id).catch(() => {})
+      void import('../services/firestore')
+        .then(({ firestoreService }) => firestoreService.deleteMatch(uid, match.id))
+        .catch(() => {})
     }
     onImport(remaining)
   }

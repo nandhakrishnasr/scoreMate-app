@@ -1,5 +1,5 @@
-import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app'
-import { getAuth, type Auth } from 'firebase/auth'
+import type { FirebaseApp } from 'firebase/app'
+import type { Auth, User } from 'firebase/auth'
 
 export interface FirebaseClientConfig {
   apiKey: string
@@ -40,12 +40,57 @@ export function isFirebaseConfigured(): boolean {
   )
 }
 
-let app: FirebaseApp
-if (!getApps().length) {
-  app = initializeApp(firebaseConfig)
-} else {
-  app = getApp()
+let appPromise: Promise<FirebaseApp> | null = null
+let authPromise: Promise<Auth> | null = null
+let authInstance: Auth | null = null
+
+/**
+ * Lightweight auth holder that does NOT statically import the Firebase SDK.
+ * Kept in sync once Firebase Auth loads, and supports direct `currentUser`
+ * overrides in unit tests without pulling `firebase/auth` into the bundle.
+ */
+export const firebaseAuth: { currentUser: User | null } = {
+  currentUser: null,
 }
 
-export const firebaseApp = app
-export const firebaseAuth: Auth = getAuth(app)
+export function setCachedAuthUser(user: User | null): void {
+  firebaseAuth.currentUser = user
+}
+
+export function getCurrentUid(): string | null {
+  return authInstance?.currentUser?.uid ?? firebaseAuth.currentUser?.uid ?? null
+}
+
+export function isFirebaseAuthLoaded(): boolean {
+  return authInstance !== null
+}
+
+export async function getFirebaseApp(): Promise<FirebaseApp> {
+  if (!appPromise) {
+    appPromise = import('firebase/app')
+      .then(({ initializeApp, getApps, getApp }) => {
+        return getApps().length ? getApp() : initializeApp(firebaseConfig)
+      })
+      .catch((err) => {
+        appPromise = null
+        throw err
+      })
+  }
+  return appPromise
+}
+
+export async function getFirebaseAuth(): Promise<Auth> {
+  if (!authPromise) {
+    authPromise = Promise.all([getFirebaseApp(), import('firebase/auth')])
+      .then(([app, { getAuth }]) => {
+        const auth = getAuth(app)
+        authInstance = auth
+        return auth
+      })
+      .catch((err) => {
+        authPromise = null
+        throw err
+      })
+  }
+  return authPromise
+}

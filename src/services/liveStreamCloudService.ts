@@ -1,40 +1,11 @@
-import { doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore'
-import { firebaseAuth, isFirebaseConfigured } from './firebase.ts'
-import { firestoreDb } from './firestore.ts'
+import { getCurrentUid, isFirebaseConfigured } from './firebase.ts'
+import { getFirestoreDb } from './firestore.ts'
 import type { LiveMatchSnapshot } from '../types/match.ts'
-
-const CLOUD_HASH_PREFIX = '#live-cloud='
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-
-export function generateLiveShareCode(length = 6): string {
-  let out = ''
-  for (let i = 0; i < length; i++) {
-    out += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]
-  }
-  return out
-}
-
-export function buildCloudLiveUrl(shareCode: string, baseUrl?: string): string {
-  const cleanCode = shareCode.trim().toUpperCase()
-  const origin =
-    baseUrl ??
-    (typeof window !== 'undefined'
-      ? `${window.location.origin}${window.location.pathname}`
-      : 'https://scoremate.app/')
-  const normalizedBase = origin.split('#')[0].split('?')[0]
-  return `${normalizedBase}${CLOUD_HASH_PREFIX}${cleanCode}`
-}
-
-export function extractCloudLiveCodeFromUrl(urlOrHash?: string): string | null {
-  const target =
-    urlOrHash ??
-    (typeof window !== 'undefined'
-      ? `${window.location.search}${window.location.hash}`
-      : '')
-  if (!target) return null
-  const match = target.match(/(?:#live-cloud=|live-cloud=)([A-Za-z0-9]{4,12})/)
-  return match ? match[1].toUpperCase() : null
-}
+export {
+  generateLiveShareCode,
+  buildCloudLiveUrl,
+  extractCloudLiveCodeFromUrl,
+} from '../utils/liveStreamUtils.ts'
 
 export async function publishLiveMatchSnapshot(
   shareCode: string,
@@ -43,12 +14,16 @@ export async function publishLiveMatchSnapshot(
   if (!isFirebaseConfigured()) {
     return { ok: false, error: 'Firebase is not configured.' }
   }
-  const uid = firebaseAuth.currentUser?.uid
+  const uid = getCurrentUid()
   if (!uid) {
     return { ok: false, error: 'Sign in with Google or email to enable real-time cloud streaming.' }
   }
   const cleanCode = shareCode.trim().toUpperCase()
   try {
+    const [firestoreDb, { doc, setDoc }] = await Promise.all([
+      getFirestoreDb(),
+      import('firebase/firestore'),
+    ])
     const cleanSnapshot = JSON.parse(JSON.stringify(snapshot)) as LiveMatchSnapshot
     const ref = doc(firestoreDb, 'liveMatches', cleanCode)
     await setDoc(ref, {
@@ -67,8 +42,12 @@ export async function publishLiveMatchSnapshot(
 }
 
 export async function stopCloudLiveMatch(shareCode: string): Promise<void> {
-  if (!isFirebaseConfigured() || !firebaseAuth.currentUser?.uid) return
+  if (!isFirebaseConfigured() || !getCurrentUid()) return
   try {
+    const [firestoreDb, { doc, deleteDoc }] = await Promise.all([
+      getFirestoreDb(),
+      import('firebase/firestore'),
+    ])
     const ref = doc(firestoreDb, 'liveMatches', shareCode.trim().toUpperCase())
     await deleteDoc(ref)
   } catch {
@@ -102,23 +81,41 @@ export function subscribeToCloudLiveMatch(
     return () => {}
   }
   const cleanCode = shareCode.trim().toUpperCase()
-  const ref = doc(firestoreDb, 'liveMatches', cleanCode)
-  return onSnapshot(
-    ref,
-    (snap) => {
-      if (!snap.exists()) {
-        onError?.(`Live stream "${cleanCode}" has ended or was not found.`)
-        return
-      }
-      const data = snap.data() as { snapshot?: unknown }
-      if (isValidLiveMatchSnapshot(data?.snapshot)) {
-        onUpdate(data.snapshot)
-      } else {
-        onError?.('Received malformed live match data.')
-      }
-    },
-    (err) => {
-      onError?.(err.message || 'Could not connect to live stream.')
-    },
-  )
+  let disposed = false
+  let unsubFirestore: (() => void) | null = null
+
+  void Promise.all([getFirestoreDb(), import('firebase/firestore')])
+    .then(([firestoreDb, { doc, onSnapshot }]) => {
+      if (disposed) return
+      const ref = doc(firestoreDb, 'liveMatches', cleanCode)
+      unsubFirestore = onSnapshot(
+        ref,
+        (snap) => {
+          if (disposed) return
+          if (!snap.exists()) {
+            onError?.(`Live stream "${cleanCode}" has ended or was not found.`)
+            return
+          }
+          const data = snap.data() as { snapshot?: unknown }
+          if (isValidLiveMatchSnapshot(data?.snapshot)) {
+            onUpdate(data.snapshot)
+          } else {
+            onError?.('Received malformed live match data.')
+          }
+        },
+        (err) => {
+          if (disposed) return
+          onError?.(err.message || 'Could not connect to live stream.')
+        },
+      )
+    })
+    .catch((err) => {
+      if (disposed) return
+      onError?.(err instanceof Error ? err.message : 'Could not connect to live stream.')
+    })
+
+  return () => {
+    disposed = true
+    unsubFirestore?.()
+  }
 }

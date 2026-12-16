@@ -1,9 +1,18 @@
-import { firebaseAuth } from './firebase.ts'
+import { getCurrentUid } from './firebase.ts'
 import { firestoreService } from './firestore.ts'
 import { matchRepository } from './repositories/matchRepository.ts'
 import { teamRepository } from './repositories/teamRepository.ts'
 import { playerRepository } from './repositories/playerRepository.ts'
 import { canonicalize } from './backupService.ts'
+import {
+  getSyncState,
+  getSyncDetails,
+  subscribeSyncState,
+  setSyncState,
+  type SyncState,
+  type SyncDetails,
+  type SyncStateListener,
+} from './syncState.ts'
 import type {
   PersistedMatchRecord,
   PersistedTeamRecord,
@@ -11,17 +20,7 @@ import type {
   MatchLifecycleStatus,
 } from '../types/database.ts'
 
-export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'offline'
-
-export interface SyncDetails {
-  state: SyncState
-  lastSyncedAt: string | null
-  lastError: string | null
-  matchesSynced: number
-  teamsSynced: number
-  playersSynced: number
-  conflicts: string[]
-}
+export type { SyncState, SyncDetails }
 
 export interface SyncResult {
   success: boolean
@@ -51,48 +50,11 @@ export interface MatchConflictResolution {
   conflictMessage?: string
 }
 
-// Current sync state
-let currentSyncState: SyncState = 'idle'
-let lastSyncedAt: string | null = null
-let lastError: string | null = null
+// Current sync generation & retry tracking
 let syncGeneration = 0
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 let retryAttempts = 0
 const MAX_RETRY_ATTEMPTS = 3
-
-type SyncStateListener = (state: SyncState, details: SyncDetails) => void
-const listeners = new Set<SyncStateListener>()
-
-function notifyListeners(): void {
-  const details: SyncDetails = {
-    state: currentSyncState,
-    lastSyncedAt,
-    lastError,
-    matchesSynced: 0,
-    teamsSynced: 0,
-    playersSynced: 0,
-    conflicts: [],
-  }
-  for (const listener of listeners) {
-    try {
-      listener(currentSyncState, details)
-    } catch {
-      // Ignore listener error
-    }
-  }
-}
-
-function setSyncState(state: SyncState, error: string | null = null): void {
-  currentSyncState = state
-  if (error) {
-    lastError = error
-  }
-  if (state === 'synced') {
-    lastSyncedAt = new Date().toISOString()
-    lastError = null
-  }
-  notifyListeners()
-}
 
 /**
  * Normalizes and determines canonical equality between two match records.
@@ -231,27 +193,15 @@ export function resolveMatchConflict(
  */
 export const syncService = {
   getSyncState(): SyncState {
-    return currentSyncState
+    return getSyncState()
   },
 
   getSyncDetails(): SyncDetails {
-    return {
-      state: currentSyncState,
-      lastSyncedAt,
-      lastError,
-      matchesSynced: 0,
-      teamsSynced: 0,
-      playersSynced: 0,
-      conflicts: [],
-    }
+    return getSyncDetails()
   },
 
   subscribeSyncState(listener: SyncStateListener): () => void {
-    listeners.add(listener)
-    listener(currentSyncState, this.getSyncDetails())
-    return () => {
-      listeners.delete(listener)
-    }
+    return subscribeSyncState(listener)
   },
 
   /**
@@ -283,7 +233,7 @@ export const syncService = {
       errors: [],
     }
 
-    const currentUid = firebaseAuth.currentUser?.uid
+    const currentUid = getCurrentUid()
 
     // Strict identity guard: if no authenticated Firebase user exists (offline-first guest), skip sync.
     if (!currentUid) {
@@ -347,7 +297,7 @@ export const syncService = {
    * Synchronizes a single match record.
    */
   async syncMatch(matchId: string, callerUid?: string): Promise<void> {
-    const currentUid = firebaseAuth.currentUser?.uid
+    const currentUid = getCurrentUid()
     if (!currentUid) return
     if (callerUid && callerUid !== currentUid) return
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -418,7 +368,7 @@ export const syncService = {
   },
 
   async syncTeam(teamId: string, callerUid?: string): Promise<void> {
-    const currentUid = firebaseAuth.currentUser?.uid
+    const currentUid = getCurrentUid()
     if (!currentUid) return
     if (callerUid && callerUid !== currentUid) return
     const local = await teamRepository.getTeam(teamId)
@@ -433,7 +383,7 @@ export const syncService = {
   },
 
   async syncPlayer(playerId: string, callerUid?: string): Promise<void> {
-    const currentUid = firebaseAuth.currentUser?.uid
+    const currentUid = getCurrentUid()
     if (!currentUid) return
     if (callerUid && callerUid !== currentUid) return
     const local = await playerRepository.getPlayer(playerId)
@@ -698,7 +648,7 @@ export const syncService = {
    * 5. No destructive deletions: current user's existing cloud data is preserved.
    */
   async reconcileAfterRestore(): Promise<PostRestoreReconciliationResult> {
-    const currentUid = firebaseAuth.currentUser?.uid
+    const currentUid = getCurrentUid()
 
     // Rule 1 & 3: If user is signed out, restore remains local-only
     if (!currentUid) {
