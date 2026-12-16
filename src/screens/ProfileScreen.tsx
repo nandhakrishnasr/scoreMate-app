@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, type ChangeEvent } from 'react'
+import { useId, useState, useMemo, useRef, type ChangeEvent } from 'react'
 import Icon from '../components/Icon'
 import { BottomNav } from '../components/common/BottomNav'
 import {
@@ -7,6 +7,7 @@ import {
   Dialog,
   HeroCard,
   ListRow,
+  ModalContainer,
   PageHeader,
   PrimaryButton,
   ScreenShell,
@@ -62,6 +63,7 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
   const [restoreModalOpen, setRestoreModalOpen] = useState(false)
   const [pendingRestoreContent, setPendingRestoreContent] = useState<string | null>(null)
   const [pendingRestoreSummary, setPendingRestoreSummary] = useState<BackupInspectionSummary | null>(null)
+  const editProfileTitleId = useId()
 
   // Edit Profile Modal State
   const [editProfileOpen, setEditProfileOpen] = useState(false)
@@ -639,23 +641,28 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
       />
 
       {/* Edit Profile Modal */}
-      {editProfileOpen && (
-        <div className="settings-backdrop" onClick={() => !savingProfile && setEditProfileOpen(false)}>
-          <div className="settings-modal edit-profile-dialog" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className="sheet-close"
-              onClick={() => !savingProfile && setEditProfileOpen(false)}
-              aria-label="Close"
-              disabled={savingProfile}
-            >
-              <Icon name="x" size={16} />
-            </button>
+      <ModalContainer
+        open={editProfileOpen}
+        onClose={() => !savingProfile && setEditProfileOpen(false)}
+        dismissible={!savingProfile}
+        ariaLabelledBy={editProfileTitleId}
+        backdropClassName="settings-backdrop"
+        modalClassName="settings-modal edit-profile-dialog"
+      >
+        <button
+          type="button"
+          className="sheet-close"
+          onClick={() => !savingProfile && setEditProfileOpen(false)}
+          aria-label="Close"
+          disabled={savingProfile}
+        >
+          <Icon name="x" size={16} />
+        </button>
 
-            <div className="settings-head">
-              <span className="section-kicker">PROFILE</span>
-              <h3>Edit Profile</h3>
-            </div>
+        <div className="settings-head">
+          <span className="section-kicker">PROFILE</span>
+          <h3 id={editProfileTitleId}>Edit Profile</h3>
+        </div>
 
             {profileError && (
               <div className="backup-feedback-banner error" style={{ marginBottom: '12px' }}>
@@ -782,9 +789,7 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
                 {savingProfile ? 'Saving…' : 'Save Changes'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </ModalContainer>
 
       {/* Restore Confirmation Dialog */}
       <RestoreConfirmModal
