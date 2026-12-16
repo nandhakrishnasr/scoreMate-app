@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import secrets
 import sys
 import tempfile
@@ -286,7 +287,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
     <div class="card">
       <div>
-        <label for="dbKey">Database Owner Key (saved for this browser session only)</label>
+        <label for="dbKey">Database Owner Key (kept in memory for this tab only)</label>
         <input id="dbKey" type="password" placeholder="Enter your SQLCipher owner key" autocomplete="off" />
       </div>
 
@@ -316,26 +317,6 @@ HTML_PAGE = """<!DOCTYPE html>
     const statusBox = document.getElementById('status');
     const previewBox = document.getElementById('preview');
     const matchList = document.getElementById('matchList');
-
-    const SAVED_KEY = 'scoremate_kdm_db_key';
-    try {
-      localStorage.removeItem(SAVED_KEY);
-    } catch {}
-    try {
-      const saved = sessionStorage.getItem(SAVED_KEY);
-      if (saved) keyInput.value = saved;
-    } catch {}
-
-    keyInput.addEventListener('input', () => {
-      try {
-        const trimmed = keyInput.value.trim();
-        if (trimmed) {
-          sessionStorage.setItem(SAVED_KEY, trimmed);
-        } else {
-          sessionStorage.removeItem(SAVED_KEY);
-        }
-      } catch {}
-    });
 
     let selectedFile = null;
 
