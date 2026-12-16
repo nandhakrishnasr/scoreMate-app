@@ -5,6 +5,9 @@ import type { LiveMatchSnapshot } from '../types/match.ts'
 
 const CLOUD_HASH_PREFIX = '#live-cloud='
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const DEFAULT_SHARE_CODE_LENGTH = 12
+const MIN_SHARE_CODE_LENGTH = 4
+const MAX_SHARE_CODE_LENGTH = 12
 export const DEFAULT_CLOUD_PUBLISH_THROTTLE_MS = 250
 
 export interface CloudPublishResult {
@@ -110,11 +113,36 @@ export function stripUndefined<T>(value: T): T {
   return out as T
 }
 
-export function generateLiveShareCode(length = 6): string {
-  let out = ''
-  for (let i = 0; i < length; i++) {
-    out += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]
+export function generateLiveShareCode(length = DEFAULT_SHARE_CODE_LENGTH): string {
+  if (
+    !Number.isInteger(length) ||
+    length < MIN_SHARE_CODE_LENGTH ||
+    length > MAX_SHARE_CODE_LENGTH
+  ) {
+    throw new RangeError(
+      `Share code length must be an integer between ${MIN_SHARE_CODE_LENGTH} and ${MAX_SHARE_CODE_LENGTH}.`,
+    )
   }
+
+  const cryptoObj = globalThis.crypto
+  if (!cryptoObj || typeof cryptoObj.getRandomValues !== 'function') {
+    throw new Error('Secure random number generation (crypto.getRandomValues) is unavailable.')
+  }
+
+  const alphabetLength = CODE_ALPHABET.length
+  const maxUnbiased = Math.floor(256 / alphabetLength) * alphabetLength
+  const bytes = new Uint8Array(length)
+  let out = ''
+
+  while (out.length < length) {
+    cryptoObj.getRandomValues(bytes)
+    for (let i = 0; i < bytes.length && out.length < length; i++) {
+      if (bytes[i] < maxUnbiased) {
+        out += CODE_ALPHABET[bytes[i] % alphabetLength]
+      }
+    }
+  }
+
   return out
 }
 
