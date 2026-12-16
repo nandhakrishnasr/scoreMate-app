@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import secrets
 import sys
 import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -285,7 +286,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
     <div class="card">
       <div>
-        <label for="dbKey">Database Owner Key (saved locally in this browser)</label>
+        <label for="dbKey">Database Owner Key (saved for this browser session only)</label>
         <input id="dbKey" type="password" placeholder="Enter your SQLCipher owner key" autocomplete="off" />
       </div>
 
@@ -306,7 +307,7 @@ HTML_PAGE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <script>
+  <script nonce="__CSP_NONCE__">
     const keyInput = document.getElementById('dbKey');
     const dropzone = document.getElementById('dropzone');
     const fileInput = document.getElementById('fileInput');
@@ -318,12 +319,22 @@ HTML_PAGE = """<!DOCTYPE html>
 
     const SAVED_KEY = 'scoremate_kdm_db_key';
     try {
-      const saved = localStorage.getItem(SAVED_KEY);
+      localStorage.removeItem(SAVED_KEY);
+    } catch {}
+    try {
+      const saved = sessionStorage.getItem(SAVED_KEY);
       if (saved) keyInput.value = saved;
     } catch {}
 
     keyInput.addEventListener('input', () => {
-      try { localStorage.setItem(SAVED_KEY, keyInput.value.trim()); } catch {}
+      try {
+        const trimmed = keyInput.value.trim();
+        if (trimmed) {
+          sessionStorage.setItem(SAVED_KEY, trimmed);
+        } else {
+          sessionStorage.removeItem(SAVED_KEY);
+        }
+      } catch {}
     });
 
     let selectedFile = null;
@@ -363,9 +374,20 @@ HTML_PAGE = """<!DOCTYPE html>
       previewBox.classList.remove('show');
 
       try {
-        const res = await fetch(`/api/convert?key=${encodeURIComponent(key)}`, {
+        const headers = { 'Content-Type': 'application/octet-stream' };
+        if (key) {
+          if (/^[\\x00-\\x7F]*$/.test(key)) {
+            headers['X-KDM-Key'] = key;
+          } else {
+            const bytes = new TextEncoder().encode(key);
+            let binary = '';
+            for (const b of bytes) binary += String.fromCharCode(b);
+            headers['X-KDM-Key-B64'] = btoa(binary);
+          }
+        }
+        const res = await fetch('/api/convert', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/octet-stream' },
+          headers,
           body: selectedFile,
         });
 
@@ -375,7 +397,7 @@ HTML_PAGE = """<!DOCTYPE html>
         }
 
         const payload = await res.json();
-        const completed = payload.completed || [];
+        const completed = Array.isArray(payload?.completed) ? payload.completed : [];
 
         // Trigger immediate download
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -391,12 +413,31 @@ HTML_PAGE = """<!DOCTYPE html>
         statusBox.textContent = `Downloaded scoremate-import-backup.json (${completed.length} completed matches).`;
         statusBox.className = 'status ok';
 
-        matchList.innerHTML = completed.slice(0, 5).map((m) => `
-          <div class="match-row">
-            <span><strong>${m.teamOne} vs ${m.teamTwo}</strong> · ${m.result?.margin || m.result?.winner || ''}</span>
-            <span class="match-date">${String(m.savedAt || '').slice(0, 10)}</span>
-          </div>
-        `).join('');
+        matchList.replaceChildren();
+        for (const m of completed.slice(0, 5)) {
+          const row = document.createElement('div');
+          row.className = 'match-row';
+
+          const summary = document.createElement('span');
+          const title = document.createElement('strong');
+          const teamOne = m?.teamOne == null ? '' : String(m.teamOne);
+          const teamTwo = m?.teamTwo == null ? '' : String(m.teamTwo);
+          title.textContent = `${teamOne} vs ${teamTwo}`;
+          summary.appendChild(title);
+
+          const resultText = m?.result?.margin || m?.result?.winner || '';
+          const resultSpan = document.createElement('span');
+          resultSpan.textContent = ` · ${String(resultText)}`;
+          summary.appendChild(resultSpan);
+
+          const dateSpan = document.createElement('span');
+          dateSpan.className = 'match-date';
+          dateSpan.textContent = m?.savedAt == null ? '' : String(m.savedAt).slice(0, 10);
+
+          row.appendChild(summary);
+          row.appendChild(dateSpan);
+          matchList.appendChild(row);
+        }
         previewBox.classList.add('show');
       } catch (err) {
         statusBox.textContent = err instanceof Error ? err.message : String(err);
@@ -412,16 +453,27 @@ HTML_PAGE = """<!DOCTYPE html>
 """
 
 
+def _redact_query_strings(message: str) -> str:
+    redacted = re.sub(
+        r'("?[A-Z]+\s+/[^\s"?]*)\?[^"]*?(?=\s+HTTP/\d(?:\.\d)?"|")',
+        r"\1",
+        message,
+    )
+    return re.sub(r"(/[^\s\"'?]*)\?[^\s\"']*", r"\1", redacted)
+
+
 class ConverterHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-        sys.stderr.write(f"[kdm-converter] {format % args}\n")
+        message = _redact_query_strings(format % args)
+        sys.stderr.write(f"[kdm-converter] {message}\n")
 
     def _send_json(self, status_code: int, payload: dict[str, Any]) -> None:
         encoded = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(encoded)))
         self.send_header("Connection", "close")
         self.end_headers()
@@ -430,9 +482,25 @@ class ConverterHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         if parsed.path in ("/", "/index.html"):
-            body = HTML_PAGE.encode("utf-8")
+            nonce = secrets.token_urlsafe(16)
+            body = HTML_PAGE.replace("__CSP_NONCE__", nonce).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header(
+                "Content-Security-Policy",
+                (
+                    "default-src 'self'; "
+                    f"script-src 'nonce-{nonce}'; "
+                    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                    "font-src 'self' https://fonts.gstatic.com; "
+                    "img-src 'self' data:; "
+                    "connect-src 'self'; "
+                    "object-src 'none'; "
+                    "base-uri 'none'; "
+                    "frame-ancestors 'none'"
+                ),
+            )
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Connection", "close")
             self.end_headers()
@@ -446,14 +514,34 @@ class ConverterHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "Not found"})
             return
 
+        params = parse_qs(parsed.query, keep_blank_values=True)
+        if "key" in params:
+            self._send_json(
+                400,
+                {
+                    "error": (
+                        "Passing the database key in the query string is not allowed. "
+                        "Send it in the X-KDM-Key request header instead."
+                    )
+                },
+            )
+            return
+
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0:
                 self._send_json(400, {"error": "Uploaded file is empty."})
                 return
 
-            params = parse_qs(parsed.query)
-            key = (params.get("key") or [""])[0]
+            key_b64 = self.headers.get("X-KDM-Key-B64", "").strip()
+            if key_b64:
+                try:
+                    key = base64.b64decode(key_b64, validate=True).decode("utf-8")
+                except Exception:
+                    self._send_json(400, {"error": "Invalid X-KDM-Key-B64 header."})
+                    return
+            else:
+                key = self.headers.get("X-KDM-Key", "")
 
             with tempfile.TemporaryDirectory() as tmp:
                 upload_path = os.path.join(tmp, "upload.bin")

@@ -1,14 +1,5 @@
-import {
-  getFirestore,
-  doc,
-  getDoc,
-  setDoc,
-  deleteDoc as firebaseDeleteDoc,
-  collection,
-  getDocs,
-  type Firestore,
-} from 'firebase/firestore'
-import { firebaseApp } from './firebase.ts'
+import type { Firestore } from 'firebase/firestore'
+import { getFirebaseApp } from './firebase.ts'
 import type {
   PersistedMatchRecord,
   PersistedTeamRecord,
@@ -28,8 +19,19 @@ export class FirestoreError extends Error {
   }
 }
 
-// Canonical Firestore instance
-export const firestoreDb: Firestore = getFirestore(firebaseApp)
+let firestorePromise: Promise<Firestore> | null = null
+
+export async function getFirestoreDb(): Promise<Firestore> {
+  if (!firestorePromise) {
+    firestorePromise = Promise.all([getFirebaseApp(), import('firebase/firestore')])
+      .then(([app, { getFirestore }]) => getFirestore(app))
+      .catch((err) => {
+        firestorePromise = null
+        throw err
+      })
+  }
+  return firestorePromise
+}
 
 // Pluggable adapter interface for modular testing and real Firestore operation
 export interface FirestoreAdapter {
@@ -39,24 +41,31 @@ export interface FirestoreAdapter {
   deleteDoc?(path: string, ...pathSegments: string[]): Promise<void>
 }
 
-// Default production Firestore adapter using modular Firebase JS SDK
+// Default production Firestore adapter using modular Firebase JS SDK (loaded lazily)
 const defaultAdapter: FirestoreAdapter = {
   async getDoc(path: string, ...pathSegments: string[]): Promise<unknown | null> {
-    const docRef = doc(firestoreDb, path, ...pathSegments)
+    const [db, { doc, getDoc }] = await Promise.all([getFirestoreDb(), import('firebase/firestore')])
+    const docRef = doc(db, path, ...pathSegments)
     const snapshot = await getDoc(docRef)
     return snapshot.exists() ? snapshot.data() : null
   },
   async setDoc(data: Record<string, unknown>, path: string, ...pathSegments: string[]): Promise<void> {
-    const docRef = doc(firestoreDb, path, ...pathSegments)
+    const [db, { doc, setDoc }] = await Promise.all([getFirestoreDb(), import('firebase/firestore')])
+    const docRef = doc(db, path, ...pathSegments)
     await setDoc(docRef, data, { merge: false })
   },
   async listDocs(path: string, ...pathSegments: string[]): Promise<unknown[]> {
-    const colRef = collection(firestoreDb, path, ...pathSegments)
+    const [db, { collection, getDocs }] = await Promise.all([getFirestoreDb(), import('firebase/firestore')])
+    const colRef = collection(db, path, ...pathSegments)
     const snapshot = await getDocs(colRef)
     return snapshot.docs.map((d) => d.data())
   },
   async deleteDoc(path: string, ...pathSegments: string[]): Promise<void> {
-    const docRef = doc(firestoreDb, path, ...pathSegments)
+    const [db, { doc, deleteDoc: firebaseDeleteDoc }] = await Promise.all([
+      getFirestoreDb(),
+      import('firebase/firestore'),
+    ])
+    const docRef = doc(db, path, ...pathSegments)
     await firebaseDeleteDoc(docRef)
   },
 }
@@ -98,7 +107,8 @@ export const firestoreService = {
       throw new FirestoreError('Missing uid or matchId for setMatch', 'INVALID_ARGUMENT')
     }
     try {
-      const canonical = stripSyncMetadata(record as unknown as Record<string, unknown>)
+      const recordWithoutHistory: PersistedMatchRecord = { ...record, history: [] }
+      const canonical = stripSyncMetadata(recordWithoutHistory as unknown as Record<string, unknown>)
       await activeAdapter.setDoc(canonical, 'users', uid, 'matches', matchId)
     } catch (err) {
       throw new FirestoreError(`Failed to save match ${matchId} to Firestore`, 'SET_MATCH_FAILED', err)

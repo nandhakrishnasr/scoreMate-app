@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { ModalContainer } from '../ui'
 
 export interface AuthModalProps {
   type: 'create' | 'forgot' | 'collision'
@@ -25,6 +26,7 @@ export function AuthModal({
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const titleId = useId()
 
   const title =
     type === 'create'
@@ -66,13 +68,19 @@ export function AuthModal({
   }
 
   return (
-    <div className="auth-modal-backdrop" onClick={close}>
-      <section className="auth-modal" onClick={(event) => event.stopPropagation()}>
-        <button className="modal-close" onClick={close} aria-label="Close dialog">
-          ×
-        </button>
-        <span className="section-kicker">ScoreMate</span>
-        <h3>{title}</h3>
+    <ModalContainer
+      open
+      onClose={close}
+      ariaLabelledBy={titleId}
+      backdropClassName="auth-modal-backdrop"
+      modalClassName="auth-modal"
+      as="section"
+    >
+      <button className="modal-close" onClick={close} aria-label="Close dialog">
+        ×
+      </button>
+      <span className="section-kicker">ScoreMate</span>
+      <h3 id={titleId}>{title}</h3>
 
         {type === 'collision' ? (
           <div className="collision-content">
@@ -184,8 +192,7 @@ export function AuthModal({
             )}
           </>
         )}
-      </section>
-    </div>
+    </ModalContainer>
   )
 }
 

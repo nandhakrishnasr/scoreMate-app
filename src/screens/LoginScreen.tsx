@@ -11,7 +11,8 @@ import {
 } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useSeamTheme } from '../context/ThemeContext'
-import { mapAuthError, type PhoneOtpResult } from '../services/authService'
+import type { PhoneOtpResult } from '../services/authService'
+import { mapAuthError } from '../utils/authUtils'
 import { normalizePhoneNumber } from '../utils/phoneUtils'
 import type { Screen } from '../types/match'
 

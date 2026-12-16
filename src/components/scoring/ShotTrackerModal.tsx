@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { ModalContainer } from '../ui'
 import type { CricketFieldZone, PitchDeliveryLength } from '../../types/match.ts'
 import {
   CRICKET_FIELD_ZONES,
@@ -30,6 +31,7 @@ export function ShotTrackerModal({
 }: ShotTrackerModalProps) {
   const [selectedZone, setSelectedZone] = useState<CricketFieldZone>('cover')
   const [selectedLength, setSelectedLength] = useState<PitchDeliveryLength>('good_length')
+  const titleId = useId()
 
   if (!isOpen) return null
 
@@ -45,21 +47,26 @@ export function ShotTrackerModal({
   }
 
   return (
-    <div className="settings-backdrop shot-tracker-backdrop" role="dialog" aria-modal="true">
-      <div className="settings-modal shot-tracker-container">
-        {/* Header */}
-        <div className="shot-tracker-header">
-          <div>
-            <span className="section-kicker">Shot &amp; Pitch Tracker</span>
-            <h3>
-              {isBoundary ? (runs === 6 ? 'SIX 🔥' : 'FOUR ⚡') : runs > 0 ? `${runs} Runs` : isWicket ? 'Wicket 💥' : 'Dot Ball'} · {batterName}
-            </h3>
-            <small className="tracker-sub">Bowler: {bowlerName}</small>
-          </div>
-          <button type="button" className="close-btn" onClick={onClose} aria-label="Skip">
-            ✕
-          </button>
+    <ModalContainer
+      open={isOpen}
+      onClose={onClose}
+      ariaLabelledBy={titleId}
+      backdropClassName="settings-backdrop shot-tracker-backdrop"
+      modalClassName="settings-modal shot-tracker-container"
+    >
+      {/* Header */}
+      <div className="shot-tracker-header">
+        <div>
+          <span className="section-kicker">Shot &amp; Pitch Tracker</span>
+          <h3 id={titleId}>
+            {isBoundary ? (runs === 6 ? 'SIX 🔥' : 'FOUR ⚡') : runs > 0 ? `${runs} Runs` : isWicket ? 'Wicket 💥' : 'Dot Ball'} · {batterName}
+          </h3>
+          <small className="tracker-sub">Bowler: {bowlerName}</small>
         </div>
+        <button type="button" className="close-btn" onClick={onClose} aria-label="Skip">
+          ✕
+        </button>
+      </div>
 
         {/* Step 1: 8 Ground Zones (Tap to select) */}
         <div className="shot-step">
@@ -115,8 +122,7 @@ export function ShotTrackerModal({
             Skip for this ball
           </button>
         </div>
-      </div>
-    </div>
+    </ModalContainer>
   )
 }
 

@@ -23,8 +23,7 @@ import { deliverFile } from '../utils/fileDelivery'
 import { Capacitor } from '@capacitor/core'
 import { PosterModal } from '../components/modals/PosterModal'
 import { openDatabase, isIndexedDBAvailable } from '../services/localDatabase'
-import { firebaseAuth } from '../services/firebase'
-import { firestoreService } from '../services/firestore'
+import { getCurrentUid } from '../services/firebase'
 import { STORES } from '../types/database'
 
 export interface HistoryScreenProps {
@@ -90,9 +89,11 @@ export function HistoryScreen({
         // ignore IDB delete warning
       }
     }
-    const uid = firebaseAuth.currentUser?.uid
+    const uid = getCurrentUid()
     if (uid) {
-      void firestoreService.deleteMatch(uid, match.id).catch(() => {})
+      void import('../services/firestore')
+        .then(({ firestoreService }) => firestoreService.deleteMatch(uid, match.id))
+        .catch(() => {})
     }
     onImport(remaining)
   }
@@ -201,7 +202,7 @@ export function HistoryScreen({
         right={
           <>
             <span className="sw-status-chip tabular-nums">{matches.length}</span>
-            <Chip onClick={() => setFilterSheetOpen(true)}>
+            <Chip mode="action" onClick={() => setFilterSheetOpen(true)}>
               {teamFilter === 'ALL' ? 'Filter' : teamFilter}
             </Chip>
           </>
@@ -383,10 +384,11 @@ export function HistoryScreen({
                     </span>
                   </button>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <Chip onClick={() => setPosterMatch(match)}>Poster</Chip>
-                    <Chip onClick={() => exportMatchCsv(match)}>CSV</Chip>
-                    <Chip onClick={() => exportMatchImage(match)}>Image</Chip>
+                    <Chip mode="action" onClick={() => setPosterMatch(match)}>Poster</Chip>
+                    <Chip mode="action" onClick={() => exportMatchCsv(match)}>CSV</Chip>
+                    <Chip mode="action" onClick={() => exportMatchImage(match)}>Image</Chip>
                     <Chip
+                      mode="action"
                       onClick={() => setMatchToDelete(match)}
                       style={{ color: 'var(--surface-accent)' }}
                     >

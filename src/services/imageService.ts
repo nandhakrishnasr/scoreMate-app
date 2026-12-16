@@ -1,4 +1,4 @@
-import { firebaseApp, isFirebaseConfigured } from './firebase.ts'
+import { getFirebaseApp, isFirebaseConfigured } from './firebase.ts'
 
 export interface ProcessedImageResult {
   blob: Blob
@@ -90,8 +90,11 @@ export async function uploadProfilePhoto(uid: string, imageBlob: Blob, timeoutMs
   }
 
   const uploadTask = async (): Promise<string> => {
-    const { getStorage, ref, uploadBytes, getDownloadURL } = await import('firebase/storage')
-    const storage = getStorage(firebaseApp)
+    const [app, { getStorage, ref, uploadBytes, getDownloadURL }] = await Promise.all([
+      getFirebaseApp(),
+      import('firebase/storage'),
+    ])
+    const storage = getStorage(app)
     const storageRef = ref(storage, `users/${uid}/profile.jpg`)
 
     await uploadBytes(storageRef, imageBlob, {

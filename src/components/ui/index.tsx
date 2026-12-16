@@ -7,7 +7,14 @@ import type {
 } from 'react'
 import Icon from '../Icon'
 
-export { BottomSheet, Dialog, type BottomSheetProps, type DialogProps } from './Overlays'
+export {
+  BottomSheet,
+  Dialog,
+  ModalContainer,
+  type BottomSheetProps,
+  type DialogProps,
+  type ModalContainerProps,
+} from './Overlays'
 export {
   ShotField,
   RunWorm,
@@ -105,30 +112,103 @@ export function PageHeader({ title, onBack, right }: PageHeaderProps) {
 /* Chip & ChipRow                                                             */
 /* -------------------------------------------------------------------------- */
 
-export interface ChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export type ChipTone = 'white' | 'ink' | 'accent' | 'ink-2' | 'seam' | 'ochre'
+
+export interface ToggleChipProps
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-pressed'> {
+  mode?: 'toggle'
   active?: boolean
-  tone?: 'white' | 'ink' | 'accent' | 'ink-2' | 'seam' | 'ochre'
+  emphasis?: never
+  tone?: ChipTone
 }
 
-export function Chip({
-  active = false,
-  tone,
-  className = '',
-  type = 'button',
-  ...props
-}: ChipProps) {
+export interface ActionChipProps
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-pressed'> {
+  mode: 'action'
+  emphasis?: boolean
+  active?: never
+  'aria-pressed'?: never
+  tone?: ChipTone
+}
+
+export interface BadgeChipProps
+  extends Omit<HTMLAttributes<HTMLSpanElement>, 'onClick' | 'aria-pressed'> {
+  mode: 'badge'
+  active?: never
+  emphasis?: never
+  onClick?: never
+  type?: never
+  disabled?: never
+  'aria-pressed'?: never
+  tone?: ChipTone
+}
+
+export type ChipProps = ToggleChipProps | ActionChipProps | BadgeChipProps
+
+export function Chip(props: ChipProps) {
   const toneClass =
-    tone === 'seam' || tone === 'accent'
+    props.tone === 'seam' || props.tone === 'accent'
       ? 'sw-chip--seam'
-      : tone === 'ochre'
+      : props.tone === 'ochre'
         ? 'sw-chip--ochre'
         : ''
+
+  if (props.mode === 'badge') {
+    const {
+      mode: _mode,
+      tone: _tone,
+      className = '',
+      active: _active,
+      emphasis: _emphasis,
+      onClick: _onClick,
+      type: _type,
+      disabled: _disabled,
+      'aria-pressed': _ariaPressed,
+      ...spanProps
+    } = props
+    return (
+      <span
+        className={`sw-chip sw-chip--badge ${toneClass} ${className}`.trim()}
+        {...spanProps}
+      />
+    )
+  }
+
+  if (props.mode === 'action') {
+    const {
+      mode: _mode,
+      emphasis = false,
+      tone: _tone,
+      className = '',
+      type = 'button',
+      active: _active,
+      'aria-pressed': _ariaPressed,
+      ...buttonProps
+    } = props
+    return (
+      <button
+        type={type}
+        className={`sw-chip ${emphasis ? 'is-active' : ''} ${toneClass} ${className}`.trim()}
+        {...buttonProps}
+      />
+    )
+  }
+
+  const {
+    mode: _mode,
+    active = false,
+    tone: _tone,
+    className = '',
+    type = 'button',
+    emphasis: _emphasis,
+    ...buttonProps
+  } = props
   return (
     <button
       type={type}
       aria-pressed={active}
       className={`sw-chip ${active ? 'is-active' : ''} ${toneClass} ${className}`.trim()}
-      {...props}
+      {...buttonProps}
     />
   )
 }
@@ -211,12 +291,13 @@ export interface FlipDigitsProps {
 }
 
 export function FlipDigits({ value, size = 'md', ariaLabel }: FlipDigitsProps) {
-  const chars = String(value).split('')
+  const textValue = String(value)
+  const chars = textValue.split('')
   return (
     <span
-      className={`sw-flip-group ${size === 'sm' ? 'sw-flip-group--sm' : ''}`}
-      aria-label={ariaLabel ?? String(value)}
+      className={`sw-flip-group ${size === 'sm' ? 'sw-flip-group--sm' : ''}`.trim()}
     >
+      <span className="sr-only">{ariaLabel ?? textValue}</span>
       {chars.map((char, index) => {
         if (char === '/' || char === '-' || char === '.' || char === ' ') {
           return (
@@ -256,12 +337,11 @@ export interface BallPipProps {
 }
 
 export function BallPip({ label = '', state = 'empty' }: BallPipProps) {
+  const accessibleText = state === 'empty' ? 'Empty ball' : label || state
   return (
-    <span
-      className={`sw-pip sw-pip--${state}`}
-      aria-label={state === 'empty' ? 'Empty ball' : label || state}
-    >
-      {state === 'empty' ? '·' : label}
+    <span role="listitem" className={`sw-pip sw-pip--${state}`}>
+      <span className="sr-only">{accessibleText}</span>
+      <span aria-hidden="true">{state === 'empty' ? '·' : label}</span>
     </span>
   )
 }
@@ -274,7 +354,7 @@ export function BallPipRow({
   ariaLabel?: string
 }) {
   return (
-    <div className="sw-pip-row" aria-label={ariaLabel}>
+    <div role="list" className="sw-pip-row" aria-label={ariaLabel}>
       {children}
     </div>
   )

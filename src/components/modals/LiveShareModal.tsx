@@ -1,8 +1,9 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useId, useState, useMemo, useEffect } from 'react'
 import Icon from '../Icon.tsx'
+import { ModalContainer } from '../ui'
 import type { LiveMatchSnapshot } from '../../types/match.ts'
 import { encodeLiveMatchToUrl, deliverLiveShare, shortenLiveUrl } from '../../services/liveShareService.ts'
-import { buildCloudLiveUrl } from '../../services/liveStreamCloudService.ts'
+import { buildCloudLiveUrl } from '../../utils/liveStreamUtils.ts'
 
 export interface LiveShareModalProps {
   isOpen: boolean
@@ -26,6 +27,7 @@ export function LiveShareModal({
   const [shortUrl, setShortUrl] = useState<string | null>(null)
   const [isShortening, setIsShortening] = useState(false)
   const [useShort, setUseShort] = useState(true)
+  const titleId = useId()
 
   const compactUrl = useMemo(() => {
     return encodeLiveMatchToUrl(snapshot)
@@ -91,22 +93,27 @@ export function LiveShareModal({
   }
 
   return (
-    <div className="settings-backdrop live-share-backdrop" role="dialog" aria-modal="true">
-      <div className="settings-modal live-share-container">
-        {/* Header */}
-        <div className="live-share-header">
-          <div>
-            <div className="live-broadcast-pill">
-              <span className="live-pulse-dot" />
-              <span>LIVE BROADCAST</span>
-            </div>
-            <h3>Share Live Match</h3>
-            <p className="live-share-sub">{matchTitle}</p>
+    <ModalContainer
+      open={isOpen}
+      onClose={onClose}
+      ariaLabelledBy={titleId}
+      backdropClassName="settings-backdrop live-share-backdrop"
+      modalClassName="settings-modal live-share-container"
+    >
+      {/* Header */}
+      <div className="live-share-header">
+        <div>
+          <div className="live-broadcast-pill">
+            <span className="live-pulse-dot" />
+            <span>LIVE BROADCAST</span>
           </div>
-          <button type="button" className="close-btn" onClick={onClose} aria-label="Close">
-            ✕
-          </button>
+          <h3 id={titleId}>Share Live Match</h3>
+          <p className="live-share-sub">{matchTitle}</p>
         </div>
+        <button type="button" className="close-btn" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+      </div>
 
         {/* Real-Time Cloud Stream Control */}
         {onToggleCloudLive && (
@@ -229,8 +236,7 @@ export function LiveShareModal({
             Anyone with this link can watch live ball-by-ball scores, wagon wheels, and pitch heatmaps in real time on any phone or browser.
           </p>
         </div>
-      </div>
-    </div>
+    </ModalContainer>
   )
 }
 

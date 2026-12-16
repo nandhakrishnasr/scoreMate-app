@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Icon from '../Icon'
+import { ModalContainer } from '../ui'
 import type { RestoreMode } from '../../types/database'
 
 export interface RestoreConfirmModalProps {
@@ -29,16 +30,23 @@ export function RestoreConfirmModal({
   const isReplace = selectedMode === 'replace'
 
   return (
-    <div className="settings-backdrop" role="dialog" aria-modal="true" aria-labelledby="restore-modal-title">
-      <section className="settings-modal" onClick={(e) => e.stopPropagation()}>
-        <button
-          className="sheet-close"
-          onClick={onCancel}
-          disabled={isRestoring}
-          aria-label="Close restore dialog"
-        >
-          <Icon name="x" size={16} />
-        </button>
+    <ModalContainer
+      open={isOpen}
+      onClose={onCancel}
+      dismissible={!isRestoring}
+      ariaLabelledBy="restore-modal-title"
+      backdropClassName="settings-backdrop"
+      modalClassName="settings-modal"
+      as="section"
+    >
+      <button
+        className="sheet-close"
+        onClick={onCancel}
+        disabled={isRestoring}
+        aria-label="Close restore dialog"
+      >
+        <Icon name="x" size={16} />
+      </button>
 
         <div className="settings-head">
           <span className="section-kicker">Data Management</span>
@@ -181,8 +189,7 @@ export function RestoreConfirmModal({
               : 'Merge backup data'}
           </button>
         </div>
-      </section>
-    </div>
+    </ModalContainer>
   )
 }
 

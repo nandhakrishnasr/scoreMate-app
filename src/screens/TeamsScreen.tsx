@@ -130,7 +130,7 @@ export function TeamsScreen({ matches, stats: propStats, setScreen }: TeamsScree
           title={selectedTeamStat.name}
           onBack={() => setSelectedTeam(null)}
           right={
-            <Chip onClick={() => teamImageInput.current?.click()}>Edit</Chip>
+            <Chip mode="action" onClick={() => teamImageInput.current?.click()}>Edit</Chip>
           }
         />
         <input

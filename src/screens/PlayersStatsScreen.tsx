@@ -100,7 +100,7 @@ export function PlayersStatsScreen({
         <PageHeader
           title={player.name}
           onBack={() => setSelectedPlayer(null)}
-          right={<Chip onClick={() => playerImageInput.current?.click()}>Edit</Chip>}
+          right={<Chip mode="action" onClick={() => playerImageInput.current?.click()}>Edit</Chip>}
         />
         <input
           ref={playerImageInput}
@@ -270,7 +270,8 @@ export function PlayersStatsScreen({
               {searchOpen ? 'Close' : 'Search'}
             </Chip>
             <Chip
-              active
+              mode="action"
+              emphasis
               onClick={() => {
                 setNewPlayerName('')
                 setAddPlayerOpen(true)

@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Card, FlipDigits, PrimaryButton, ScreenShell } from '../ui'
+import { useDialogA11y } from '../../hooks/useDialogA11y'
 
 const ONBOARDING_KEY = 'scoremate-seam-onboarded-v1'
 
@@ -35,8 +37,7 @@ export function OnboardingOverlay() {
     }
   })
   const [slideIdx, setSlideIdx] = useState(0)
-
-  if (!visible) return null
+  const overlayRef = useRef<HTMLDivElement | null>(null)
 
   function finish() {
     try {
@@ -47,10 +48,20 @@ export function OnboardingOverlay() {
     setVisible(false)
   }
 
+  useDialogA11y({
+    open: visible,
+    onClose: finish,
+    containerRef: overlayRef,
+  })
+
+  if (!visible) return null
+
   const slide = SLIDES[slideIdx]
 
-  return (
+  const overlay = (
     <div
+      ref={overlayRef}
+      tabIndex={-1}
       style={{
         position: 'fixed',
         inset: 0,
@@ -138,6 +149,11 @@ export function OnboardingOverlay() {
       </ScreenShell>
     </div>
   )
+
+  if (typeof document === 'undefined' || !document.body) {
+    return overlay
+  }
+  return createPortal(overlay, document.body)
 }
 
 export default OnboardingOverlay

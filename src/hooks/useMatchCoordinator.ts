@@ -1,23 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useScoring } from './useScoring'
 import { ACTIVE_MATCH_KEY } from '../services/storageService'
 import { createLiveScoreImage } from '../services/posterService'
 import { emptyPlayer } from '../services/scoringEngine'
 import { matchRepository } from '../services/repositories/matchRepository.ts'
 import { generateUUID } from '../utils/uuid'
-import { firebaseAuth } from '../services/firebase'
-import { syncService } from '../services/syncService.ts'
+import { getCurrentUid } from '../services/firebase'
 import type { PersistedMatchRecord } from '../types/database.ts'
 import { persistSquadToRepositories } from '../services/squadService'
 import type { MatchState } from '../context/MatchContext'
 import { DEFAULT_MATCH_RULES, type CompletedMatch, type MatchResult, type ScoreState } from '../types/match'
 import { validateTeamMatchup, validateOpeningSelection } from '../utils/validation'
 import {
+  cancelPendingCloudPublish,
   generateLiveShareCode,
   publishLiveMatchSnapshot,
   stopCloudLiveMatch,
 } from '../services/liveStreamCloudService'
 import type { LiveMatchSnapshot } from '../types/match'
+
+function syncMatchIfAuthenticated(targetMatchId: string): void {
+  if (!getCurrentUid()) return
+  void import('../services/syncService.ts').then(({ syncService }) =>
+    syncService.syncMatch(targetMatchId),
+  )
+}
 
 export function useMatchCoordinator(matchState: MatchState) {
   const {
@@ -79,6 +86,8 @@ export function useMatchCoordinator(matchState: MatchState) {
   const [shareImage, setShareImage] = useState<string | null>(null)
   const [cloudShareCode, setCloudShareCode] = useState<string | null>(null)
   const [cloudStreamError, setCloudStreamError] = useState<string | null>(null)
+  const lastPublishedSnapshotRef = useRef<LiveMatchSnapshot | null>(null)
+  const cloudPublishSeqRef = useRef(0)
   const prevScoreRef = useRef<ScoreState | null>(null)
   const milestoneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -143,6 +152,15 @@ export function useMatchCoordinator(matchState: MatchState) {
     }
   }, [])
 
+  useEffect(() => {
+    if (!cloudShareCode) return
+    return () => {
+      cloudPublishSeqRef.current += 1
+      lastPublishedSnapshotRef.current = null
+      cancelPendingCloudPublish(cloudShareCode)
+    }
+  }, [cloudShareCode])
+
   // ---------------------------------------------------------------------------
   // Terminal persistence state — exposed so LiveScreen can show loading / error
   // ---------------------------------------------------------------------------
@@ -198,6 +216,8 @@ export function useMatchCoordinator(matchState: MatchState) {
     setMilestone('')
     setShareImage(null)
     if (cloudShareCode) {
+      cloudPublishSeqRef.current += 1
+      lastPublishedSnapshotRef.current = null
       void stopCloudLiveMatch(cloudShareCode)
       setCloudShareCode(null)
       setCloudStreamError(null)
@@ -416,7 +436,7 @@ export function useMatchCoordinator(matchState: MatchState) {
       schemaVersion: 1,
       matchId: currentMatchId,
       status: 'completed',
-      ownerUid: firebaseAuth.currentUser?.uid ?? null,
+      ownerUid: getCurrentUid(),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       completedAt: new Date().toISOString(),
@@ -460,7 +480,7 @@ export function useMatchCoordinator(matchState: MatchState) {
         // Cancel any queued debounce write before clearing matchId so the
         // MatchContext cleanup cannot overwrite the completed record.
         flushPending()
-        void syncService.syncMatch(currentMatchId)
+        syncMatchIfAuthenticated(currentMatchId)
         // Only commit to React state after successful persistence
         setCompletedMatches((items) => [
           completed,
@@ -472,6 +492,8 @@ export function useMatchCoordinator(matchState: MatchState) {
         setIsFinishing(false)
         pendingFinalScoreRef.current = null
         if (cloudShareCode) {
+          cloudPublishSeqRef.current += 1
+          lastPublishedSnapshotRef.current = null
           void stopCloudLiveMatch(cloudShareCode)
           setCloudShareCode(null)
           setCloudStreamError(null)
@@ -535,7 +557,7 @@ export function useMatchCoordinator(matchState: MatchState) {
       // Explicit await — do not clear state before persistence is confirmed
       await matchRepository.markMatchAbandoned(abandonedId)
       // Sync is best-effort; not blocking the user flow
-      void syncService.syncMatch(abandonedId)
+      syncMatchIfAuthenticated(abandonedId)
     }
     localStorage.removeItem(ACTIVE_MATCH_KEY)
     resetMatchState()
@@ -545,7 +567,7 @@ export function useMatchCoordinator(matchState: MatchState) {
     if (matchId) {
       const abandonedId = matchId
       void matchRepository.markMatchAbandoned(abandonedId).then(() => {
-        void syncService.syncMatch(abandonedId)
+        syncMatchIfAuthenticated(abandonedId)
       })
     }
     localStorage.removeItem(ACTIVE_MATCH_KEY)
@@ -587,14 +609,21 @@ export function useMatchCoordinator(matchState: MatchState) {
   async function toggleCloudLive(snapshot: LiveMatchSnapshot) {
     if (cloudShareCode) {
       const codeToStop = cloudShareCode
+      cloudPublishSeqRef.current += 1
+      lastPublishedSnapshotRef.current = null
       setCloudShareCode(null)
       setCloudStreamError(null)
+      const { stopCloudLiveMatch } = await import('../services/liveStreamCloudService')
       await stopCloudLiveMatch(codeToStop)
       return
     }
+    const seq = ++cloudPublishSeqRef.current
     const newCode = generateLiveShareCode()
+    const { publishLiveMatchSnapshot } = await import('../services/liveStreamCloudService')
     const res = await publishLiveMatchSnapshot(newCode, snapshot)
+    if (seq !== cloudPublishSeqRef.current) return
     if (res.ok) {
+      lastPublishedSnapshotRef.current = snapshot
       setCloudShareCode(newCode)
       setCloudStreamError(null)
     } else {
@@ -602,13 +631,26 @@ export function useMatchCoordinator(matchState: MatchState) {
     }
   }
 
-  function publishCloudSnapshotIfActive(snapshot: LiveMatchSnapshot) {
-    if (!cloudShareCode) return
-    void publishLiveMatchSnapshot(cloudShareCode, snapshot).then((res) => {
-      if (!res.ok && res.error) setCloudStreamError(res.error)
-      else setCloudStreamError(null)
-    })
-  }
+  const publishCloudSnapshotIfActive = useCallback(
+    (snapshot: LiveMatchSnapshot) => {
+      if (!cloudShareCode) return
+      if (lastPublishedSnapshotRef.current === snapshot) return
+      lastPublishedSnapshotRef.current = snapshot
+      const seq = ++cloudPublishSeqRef.current
+      void publishLiveMatchSnapshot(cloudShareCode, snapshot).then((res) => {
+        if (seq !== cloudPublishSeqRef.current) return
+        if (!res.ok && res.error) {
+          if (lastPublishedSnapshotRef.current === snapshot) {
+            lastPublishedSnapshotRef.current = null
+          }
+          setCloudStreamError(res.error)
+        } else {
+          setCloudStreamError(null)
+        }
+      })
+    },
+    [cloudShareCode],
+  )
 
   return {
     scoring,
