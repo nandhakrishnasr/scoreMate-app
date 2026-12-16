@@ -69,7 +69,7 @@ export function RestoreConfirmModal({
               Backup Details
             </strong>
             {backupSummary.createdAt && (
-              <div style={{ color: 'var(--muted)', fontSize: '11px', marginBottom: '4px' }}>
+              <div style={{ color: 'var(--surface-muted)', fontSize: '11px', marginBottom: '4px' }}>
                 Created: {new Date(backupSummary.createdAt).toLocaleString()}
               </div>
             )}
@@ -106,7 +106,7 @@ export function RestoreConfirmModal({
             />
             <div>
               <strong style={{ display: 'block', fontSize: '13px', color: 'var(--text-heading)' }}>Merge</strong>
-              <span style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginTop: '2px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--surface-muted)', display: 'block', marginTop: '2px' }}>
                 Adds/restores backup data while preserving compatible existing local data.
               </span>
             </div>
@@ -138,7 +138,7 @@ export function RestoreConfirmModal({
               <strong style={{ display: 'block', fontSize: '13px', color: selectedMode === 'replace' ? 'var(--danger)' : 'var(--text-heading)' }}>
                 Replace
               </strong>
-              <span style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginTop: '2px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--surface-muted)', display: 'block', marginTop: '2px' }}>
                 Replaces the local matches, teams and players with the backup contents.
               </span>
             </div>

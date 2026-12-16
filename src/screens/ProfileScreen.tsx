@@ -726,7 +726,7 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
 
             {/* Display Name Input */}
             <div className="edit-field" style={{ marginTop: '16px' }}>
-              <label htmlFor="edit-name-input" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: '6px' }}>
+              <label htmlFor="edit-name-input" style={{ fontSize: '11px', fontWeight: 700, color: 'var(--surface-muted)', display: 'block', marginBottom: '6px' }}>
                 DISPLAY NAME
               </label>
               <input
@@ -740,11 +740,11 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
                 disabled={savingProfile}
                 style={{
                   width: '100%',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  background: 'var(--surface-card)',
+                  border: '1px solid var(--surface-control-border)',
                   borderRadius: '10px',
                   padding: '10px 14px',
-                  color: 'var(--soft)',
+                  color: 'var(--surface-text)',
                   fontSize: '14px',
                   outline: 'none',
                 }}
@@ -754,18 +754,18 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
             {/* Read-only account info */}
             {email && (
               <div className="edit-field-readonly" style={{ marginTop: '12px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--muted)', display: 'block' }}>
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--surface-muted)', display: 'block' }}>
                   EMAIL ADDRESS
                 </span>
-                <span style={{ fontSize: '13px', color: 'var(--muted)' }}>{email}</span>
+                <span style={{ fontSize: '13px', color: 'var(--surface-muted)' }}>{email}</span>
               </div>
             )}
             {phoneNumber && (
               <div className="edit-field-readonly" style={{ marginTop: '12px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--muted)', display: 'block' }}>
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--surface-muted)', display: 'block' }}>
                   PHONE NUMBER
                 </span>
-                <span style={{ fontSize: '13px', color: 'var(--muted)' }}>{phoneNumber}</span>
+                <span style={{ fontSize: '13px', color: 'var(--surface-muted)' }}>{phoneNumber}</span>
               </div>
             )}
 

@@ -192,7 +192,7 @@ body,
 }
 
 .sw-status-chip__dot--synced {
-  background: var(--win);
+  background: var(--surface-win);
 }
 
 .sw-status-chip__dot--syncing {
@@ -200,7 +200,7 @@ body,
 }
 
 .sw-status-chip__dot--offline {
-  background: var(--seam);
+  background: var(--surface-accent);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -296,8 +296,8 @@ span.sw-chip:active,
 }
 
 .sw-card--paper {
-  background: var(--paper);
-  color: var(--navy);
+  background: var(--surface-card);
+  color: var(--surface-text);
 }
 
 .sw-card--tint-ochre {
@@ -463,14 +463,16 @@ span.sw-chip:active,
 
 .sw-pip--dot,
 .sw-pip--run {
-  background: var(--nv-track);
-  color: var(--nv-text);
+  background: var(--surface-track);
+  color: var(--surface-text);
 }
 
-[data-surface='cream'] .sw-pip--dot,
-[data-surface='cream'] .sw-pip--run {
-  background: var(--line);
-  color: var(--navy);
+.sw-hero-card .sw-pip--dot,
+.sw-hero-card .sw-pip--run,
+.sw-card--navy .sw-pip--dot,
+.sw-card--navy .sw-pip--run {
+  background: var(--nv-track);
+  color: var(--nv-text);
 }
 
 .sw-pip--four {
@@ -490,38 +492,40 @@ span.sw-chip:active,
 
 .sw-pip--extra {
   background: transparent;
-  border: 1.5px solid var(--nv-line);
-  color: var(--nv-text);
+  border: 1.5px solid var(--surface-control-border);
+  color: var(--surface-text);
   font-family: var(--font-body);
   font-size: 11px;
   font-weight: 700;
 }
 
-[data-surface='cream'] .sw-pip--extra {
-  border-color: var(--navy);
-  color: var(--navy);
+.sw-hero-card .sw-pip--extra,
+.sw-card--navy .sw-pip--extra {
+  border-color: var(--nv-line);
+  color: var(--nv-text);
 }
 
 .sw-pip--empty {
   background: transparent;
-  border: 1.5px dashed var(--nv-line);
+  border: 1.5px dashed var(--surface-line);
   color: transparent;
 }
 
-[data-surface='cream'] .sw-pip--empty {
-  border-color: var(--line);
+.sw-hero-card .sw-pip--empty,
+.sw-card--navy .sw-pip--empty {
+  border-color: var(--nv-line);
 }
 
 .sw-pip--win-outline {
   background: transparent;
-  border: 2px solid var(--win);
-  color: var(--win);
+  border: 2px solid var(--surface-win);
+  color: var(--surface-win);
 }
 
 .sw-pip--loss-outline {
   background: transparent;
-  border: 2px solid var(--seam);
-  color: var(--seam);
+  border: 2px solid var(--surface-accent);
+  color: var(--surface-accent);
 }
 
 /* StatBar */
@@ -664,7 +668,7 @@ span.sw-chip:active,
   border-radius: var(--radius-pill);
   border: none;
   padding: 3px;
-  background: var(--line);
+  background: var(--surface-control-border);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -673,14 +677,14 @@ span.sw-chip:active,
 }
 
 .sw-toggle.is-on {
-  background: var(--seam);
+  background: var(--surface-accent);
 }
 
 .sw-toggle__knob {
   width: 24px;
   height: 24px;
   border-radius: var(--radius-circle);
-  background: var(--paper);
+  background: var(--surface-toggle-knob);
   transform: translateX(0);
   transition: transform var(--duration-fast) var(--ease-out);
 }
@@ -747,7 +751,7 @@ span.sw-chip:active,
   height: 52px;
   padding: 0 16px;
   border-radius: var(--radius-field);
-  border: 1px solid var(--surface-line);
+  border: 1px solid var(--surface-control-border);
   background: var(--surface-card);
   color: var(--surface-text);
   font-family: var(--font-body);
@@ -758,13 +762,13 @@ span.sw-chip:active,
 
 .sw-field__input.is-error,
 .sw-field__select.is-error {
-  border-color: var(--seam);
+  border-color: var(--surface-accent);
 }
 
 .sw-field__error {
   font-size: 12px;
   font-weight: 600;
-  color: var(--seam);
+  color: var(--surface-accent);
 }
 
 .sw-search {
@@ -872,7 +876,7 @@ span.sw-chip:active,
 }
 
 .sw-row__title.is-danger {
-  color: var(--seam);
+  color: var(--surface-accent);
 }
 
 .sw-row__caption {
@@ -1107,6 +1111,16 @@ span.sw-chip:active,
   --surface-muted: var(--muted);
   --surface-accent: var(--seam);
   --surface-focus: var(--seam);
+  --surface-win: var(--win);
+  --surface-control-border: #7A7265;
+  --surface-toggle-knob: var(--paper);
+  --chart-axis: #4A5266;
+  --chart-grid: #D8CEBC;
+  --chart-line-1: #0F7A52;
+  --chart-line-2: #0369A1;
+  --surface-modal: var(--paper);
+  --text-primary: var(--navy);
+  --text-muted: var(--muted);
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   padding: 12px 18px max(24px, env(safe-area-inset-bottom));
   display: flex;
@@ -1162,6 +1176,16 @@ span.sw-chip:active,
   --surface-muted: var(--muted);
   --surface-accent: var(--seam);
   --surface-focus: var(--seam);
+  --surface-win: var(--win);
+  --surface-control-border: #7A7265;
+  --surface-toggle-knob: var(--paper);
+  --chart-axis: #4A5266;
+  --chart-grid: #D8CEBC;
+  --chart-line-1: #0F7A52;
+  --chart-line-2: #0369A1;
+  --surface-modal: var(--paper);
+  --text-primary: var(--navy);
+  --text-muted: var(--muted);
   border-radius: var(--radius-hero);
   padding: 20px;
   display: flex;
@@ -1363,7 +1387,7 @@ span.sw-chip:active,
   width: 100%;
   min-height: 6px;
   border-radius: 6px 6px 2px 2px;
-  background: var(--navy);
+  background: var(--surface-text);
 }
 
 .sw-rpo-bar.is-peak {
@@ -1373,7 +1397,7 @@ span.sw-chip:active,
 .sw-rpo-label {
   font-size: 11px;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--surface-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1654,22 +1678,22 @@ select optgroup {
 
 /* Flat Seam & Whites styling for InningsCharts, WagonWheel & PitchHeatmap */
 .innings-charts {
-  background: var(--paper);
-  border: 1px solid var(--line);
+  background: var(--surface-card);
+  border: 1px solid var(--surface-line);
   border-radius: var(--radius-card);
   padding: 16px;
-  color: var(--navy);
+  color: var(--surface-text);
 }
 
 .innings-charts .chart-main-title {
-  color: var(--navy);
+  color: var(--surface-text);
   font-family: var(--font-display);
   font-size: 24px;
 }
 
 .innings-charts .analytics-expand-btn {
-  background: var(--line);
-  color: var(--navy);
+  background: var(--surface-track);
+  color: var(--surface-text);
   border: none;
   border-radius: 50%;
 }
@@ -1678,15 +1702,23 @@ select optgroup {
 .innings-charts .wagon-wheel-card,
 .innings-charts .pitch-map-card,
 .innings-charts .wagon-zone-row {
-  background: var(--cream);
-  border: 1px solid var(--line);
+  background: var(--surface-tile);
+  border: 1px solid var(--surface-line);
   border-radius: 16px;
-  color: var(--navy);
+  color: var(--surface-text);
 }
 
 .innings-charts .chart-card-header span,
 .innings-charts .chart-legend-item {
-  color: var(--navy);
+  color: var(--surface-text);
+}
+
+.innings-charts .legend-dot.team-1 {
+  background: var(--chart-line-1);
+}
+
+.innings-charts .legend-dot.team-2 {
+  background: var(--chart-line-2);
 }
 
 .wagon-wheel-container,
@@ -1694,11 +1726,11 @@ select optgroup {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  color: var(--navy);
+  color: var(--surface-text);
 }
 
 .wagon-wheel-header h4 {
-  color: var(--navy);
+  color: var(--surface-text);
   font-family: var(--font-display);
   font-size: 22px;
   margin: 2px 0 0;
@@ -1713,9 +1745,9 @@ select optgroup {
 
 .wagon-wheel-container .chart-select,
 .pitch-heatmap-container .chart-select {
-  background: var(--cream);
-  color: var(--navy);
-  border: 1px solid var(--line);
+  background: var(--surface-tile);
+  color: var(--surface-text);
+  border: 1px solid var(--surface-control-border);
   border-radius: var(--radius-pill);
   padding: 6px 12px;
   font-family: var(--font-body);
@@ -1725,7 +1757,7 @@ select optgroup {
 
 .wagon-pill-group {
   display: inline-flex;
-  background: var(--line);
+  background: var(--surface-track);
   border-radius: var(--radius-pill);
   padding: 3px;
   gap: 2px;
@@ -1734,7 +1766,7 @@ select optgroup {
 
 .wagon-pill {
   background: transparent;
-  color: var(--muted);
+  color: var(--surface-muted);
   border: none;
   border-radius: var(--radius-pill);
   padding: 5px 12px;
@@ -1745,8 +1777,8 @@ select optgroup {
 }
 
 .wagon-pill.active {
-  background: var(--navy);
-  color: var(--cream);
+  background: var(--surface-text);
+  color: var(--surface-bg);
 }
 
 .wagon-wheel-legend {
@@ -1758,47 +1790,47 @@ select optgroup {
 }
 
 .wagon-wheel-legend .legend-item {
-  color: var(--muted);
+  color: var(--surface-muted);
   font-size: 11px;
   font-weight: 600;
 }
 
-.wagon-wheel-legend .legend-dot.six { background: #FF4D5E; }
-.wagon-wheel-legend .legend-dot.four { background: #D9B26A; }
-.wagon-wheel-legend .legend-dot.runs { background: var(--navy); }
-.wagon-wheel-legend .legend-dot.dot { background: #8FA0BA; }
-.wagon-wheel-legend .legend-dot.wicket { background: var(--seam); }
+.wagon-wheel-legend .legend-dot.six { background: var(--six); }
+.wagon-wheel-legend .legend-dot.four { background: var(--ochre); }
+.wagon-wheel-legend .legend-dot.runs { background: var(--surface-text); }
+.wagon-wheel-legend .legend-dot.dot { background: var(--surface-muted); }
+.wagon-wheel-legend .legend-dot.wicket { background: var(--surface-accent); }
 
 .wagon-zone-card,
 .pitch-length-card {
-  background: var(--cream);
-  border: 1px solid var(--line);
+  background: var(--surface-tile);
+  border: 1px solid var(--surface-line);
   border-radius: 14px;
   padding: 10px 12px;
-  color: var(--navy);
+  color: var(--surface-text);
 }
 
 .wagon-zone-card.highlight,
 .pitch-length-card.highlight {
-  border-color: var(--seam);
-  background: var(--paper);
+  border-color: var(--surface-accent);
+  background: var(--surface-card);
 }
 
 .wagon-zone-card .zone-name,
 .pitch-length-card .length-name {
-  color: var(--navy);
+  color: var(--surface-text);
   font-weight: 700;
 }
 
 .wagon-zone-card .zone-pct,
 .pitch-length-card .length-pct {
-  color: var(--seam);
+  color: var(--surface-accent);
   font-weight: 700;
 }
 
 .wagon-zone-card .zone-card-stats strong,
 .pitch-length-card .length-card-stats strong {
-  color: var(--navy);
+  color: var(--surface-text);
   font-family: var(--font-display);
   font-size: 20px;
 }
@@ -1808,7 +1840,7 @@ select optgroup {
 .pitch-length-card .length-card-stats span,
 .pitch-length-card .length-card-stats small,
 .pitch-length-card .dot-count {
-  color: var(--muted);
+  color: var(--surface-muted);
 }
 
 .wagon-zone-card .four-tag {

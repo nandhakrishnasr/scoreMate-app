@@ -390,7 +390,7 @@ export function HistoryScreen({
                     <Chip
                       mode="action"
                       onClick={() => setMatchToDelete(match)}
-                      style={{ color: 'var(--seam)' }}
+                      style={{ color: 'var(--surface-accent)' }}
                     >
                       Delete
                     </Chip>

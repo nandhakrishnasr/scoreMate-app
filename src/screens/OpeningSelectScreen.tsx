@@ -50,7 +50,7 @@ export function OpeningSelectScreen(props: OpeningSelectScreenProps) {
       <PageHeader title="Opening lineup" onBack={() => props.setScreen('roster')} />
 
       <div className="sw-stack" style={{ gap: '4px' }}>
-        <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+        <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>
           {battingTeam} batting first · {props.overs} overs
         </span>
         <span className="sw-caption">
@@ -59,7 +59,7 @@ export function OpeningSelectScreen(props: OpeningSelectScreenProps) {
       </div>
 
       <Card className="sw-stack" style={{ gap: '4px' }}>
-        <span className="sw-micro" style={{ color: 'var(--muted)', marginBottom: '4px' }}>
+        <span className="sw-micro" style={{ color: 'var(--surface-muted)', marginBottom: '4px' }}>
           Opening batters · {battingTeam}
         </span>
         <ListRow
@@ -77,7 +77,7 @@ export function OpeningSelectScreen(props: OpeningSelectScreenProps) {
       </Card>
 
       <Card className="sw-stack" style={{ gap: '4px' }}>
-        <span className="sw-micro" style={{ color: 'var(--muted)', marginBottom: '4px' }}>
+        <span className="sw-micro" style={{ color: 'var(--surface-muted)', marginBottom: '4px' }}>
           Opening bowler · {bowlingTeam}
         </span>
         <ListRow
@@ -94,8 +94,8 @@ export function OpeningSelectScreen(props: OpeningSelectScreenProps) {
           style={{
             padding: '10px 14px',
             borderRadius: '14px',
-            border: '1.5px solid var(--seam)',
-            color: 'var(--seam)',
+            border: '1.5px solid var(--surface-accent)',
+            color: 'var(--surface-accent)',
             fontSize: '13px',
             fontWeight: 600,
           }}

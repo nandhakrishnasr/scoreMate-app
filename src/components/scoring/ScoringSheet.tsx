@@ -105,7 +105,7 @@ export function ScoringSheet({
         )}
 
         <div className="sw-stack" style={{ gap: '8px' }}>
-          <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+          <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>
             HOW OUT?
           </span>
           <div className="sw-grid-3">
@@ -146,7 +146,7 @@ export function ScoringSheet({
 
         {needsBatterChoice && (
           <div className="sw-stack" style={{ gap: '8px' }}>
-            <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+            <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>
               WHO IS OUT?
             </span>
             <SegmentedControl
@@ -174,7 +174,7 @@ export function ScoringSheet({
               gap: '12px',
             }}
           >
-            <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+            <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>
               RUNS COMPLETED
             </span>
             <Stepper

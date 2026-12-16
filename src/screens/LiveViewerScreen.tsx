@@ -102,7 +102,7 @@ export function LiveViewerScreen({
         <Card className="sw-stack" style={{ gap: '12px', textAlign: 'center', padding: '28px 18px' }}>
           {cloudError ? (
             <>
-              <span style={{ color: 'var(--seam)', fontSize: '14px', fontWeight: 600 }}>
+              <span style={{ color: 'var(--surface-accent)', fontSize: '14px', fontWeight: 600 }}>
                 {cloudError}
               </span>
               <PrimaryButton variant="secondary" onClick={onExit}>
@@ -162,7 +162,7 @@ export function LiveViewerScreen({
       />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span className="sw-micro" style={{ color: cloudError ? 'var(--seam)' : 'var(--win)' }}>
+        <span className="sw-micro" style={{ color: cloudError ? 'var(--surface-accent)' : 'var(--surface-win)' }}>
           {cloudError ? 'Stream offline' : 'Live spectator'}
         </span>
         <span className="sw-caption tabular-nums">
@@ -176,8 +176,8 @@ export function LiveViewerScreen({
           style={{
             padding: '10px 14px',
             borderRadius: '14px',
-            border: '1.5px solid var(--seam)',
-            color: 'var(--seam)',
+            border: '1.5px solid var(--surface-accent)',
+            color: 'var(--surface-accent)',
             fontSize: '12px',
             fontWeight: 600,
           }}
@@ -236,7 +236,7 @@ export function LiveViewerScreen({
 
       {/* Batters */}
       <Card className="sw-stack" style={{ gap: '8px' }}>
-        <span className="sw-micro" style={{ color: 'var(--muted)' }}>At the crease</span>
+        <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>At the crease</span>
         {[score.striker, score.nonStriker?.name ? score.nonStriker : null]
           .filter(Boolean)
           .map((batter, idx) => (
@@ -247,7 +247,7 @@ export function LiveViewerScreen({
                 justifyContent: 'space-between',
                 alignItems: 'baseline',
                 paddingTop: idx > 0 ? '8px' : 0,
-                borderTop: idx > 0 ? '1px solid var(--line)' : 'none',
+                borderTop: idx > 0 ? '1px solid var(--surface-line)' : 'none',
               }}
             >
               <div>
@@ -260,7 +260,7 @@ export function LiveViewerScreen({
                 </span>
               </div>
               <span className="sw-display tabular-nums" style={{ fontSize: '24px' }}>
-                {batter!.runs} <small style={{ fontSize: '13px', fontFamily: 'var(--font-body)', color: 'var(--muted)' }}>({batter!.balls})</small>
+                {batter!.runs} <small style={{ fontSize: '13px', fontFamily: 'var(--font-body)', color: 'var(--surface-muted)' }}>({batter!.balls})</small>
               </span>
             </div>
           ))}
@@ -270,12 +270,12 @@ export function LiveViewerScreen({
       <Card className="sw-stack" style={{ gap: '10px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <div>
-            <span className="sw-micro" style={{ color: 'var(--muted)', display: 'block' }}>Bowler</span>
+            <span className="sw-micro" style={{ color: 'var(--surface-muted)', display: 'block' }}>Bowler</span>
             <strong style={{ fontSize: '15px' }}>{score.bowler.name}</strong>
           </div>
           <span className="sw-display tabular-nums" style={{ fontSize: '22px' }}>
             {score.bowler.wickets ?? 0}/{score.bowler.runs ?? 0}{' '}
-            <small style={{ fontSize: '12px', fontFamily: 'var(--font-body)', color: 'var(--muted)' }}>
+            <small style={{ fontSize: '12px', fontFamily: 'var(--font-body)', color: 'var(--surface-muted)' }}>
               ({Math.floor((score.bowler.balls ?? 0) / 6)}.{(score.bowler.balls ?? 0) % 6} ov)
             </small>
           </span>

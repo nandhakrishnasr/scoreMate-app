@@ -233,7 +233,7 @@ export function LoginScreen({ setScreen, resumeScreen }: LoginScreenProps) {
                   style={{
                     background: 'transparent',
                     border: 0,
-                    color: 'var(--seam)',
+                    color: 'var(--surface-accent)',
                     fontSize: '12px',
                     fontWeight: 600,
                     cursor: 'pointer',
@@ -309,7 +309,7 @@ export function LoginScreen({ setScreen, resumeScreen }: LoginScreenProps) {
                     style={{
                       background: 'transparent',
                       border: 0,
-                      color: resendCooldown > 0 ? 'var(--muted)' : 'var(--seam)',
+                      color: resendCooldown > 0 ? 'var(--surface-muted)' : 'var(--surface-accent)',
                       fontSize: '12px',
                       fontWeight: 600,
                       cursor: resendCooldown > 0 ? 'default' : 'pointer',
@@ -349,8 +349,8 @@ export function LoginScreen({ setScreen, resumeScreen }: LoginScreenProps) {
             style={{
               padding: '10px 14px',
               borderRadius: '14px',
-              border: '1.5px solid var(--seam)',
-              color: 'var(--seam)',
+              border: '1.5px solid var(--surface-accent)',
+              color: 'var(--surface-accent)',
               fontSize: '13px',
               fontWeight: 600,
               lineHeight: 1.35,

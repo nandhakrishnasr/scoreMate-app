@@ -93,7 +93,7 @@ export function MatchOptionsScreen(props: MatchOptionsScreenProps) {
       </Card>
 
       <Card className="sw-stack" style={{ gap: '14px' }}>
-        <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+        <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>
           MATCH RULES
         </span>
 
@@ -195,7 +195,7 @@ export function MatchOptionsScreen(props: MatchOptionsScreenProps) {
       )}
 
       {props.message && (
-        <p style={{ color: 'var(--seam)', fontSize: '13px', fontWeight: 600, margin: 0 }}>
+        <p style={{ color: 'var(--surface-accent)', fontSize: '13px', fontWeight: 600, margin: 0 }}>
           {props.message}
         </p>
       )}

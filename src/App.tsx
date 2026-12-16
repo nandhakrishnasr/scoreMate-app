@@ -663,7 +663,7 @@ function AppContent() {
         background: 'var(--bg)',
       }}
     >
-      <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
+      <p style={{ color: 'var(--surface-muted)', fontSize: '13px', margin: 0 }}>
         Loading…
       </p>
     </div>

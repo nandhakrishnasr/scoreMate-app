@@ -281,7 +281,7 @@ export function SetupScreen(props: SetupScreenProps) {
                 style={{ textAlign: 'left', gap: '8px', cursor: 'pointer' }}
                 onClick={() => props.setScreen('history')}
               >
-                <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+                <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>
                   LAST RESULT
                 </span>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
@@ -293,7 +293,7 @@ export function SetupScreen(props: SetupScreenProps) {
                     {latestMatch.secondInningsScore?.runs ?? 0}/{latestMatch.secondInningsScore?.wickets ?? 0}
                   </span>
                 </div>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--seam)' }}>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--surface-accent)' }}>
                   {latestMatch.result.winner === 'Match Drawn' || latestMatch.result.winner === 'Match Tied'
                     ? latestMatch.result.winner
                     : `${latestMatch.result.winner} won ${latestMatch.result.margin ? `by ${latestMatch.result.margin}` : ''}`}
@@ -379,7 +379,7 @@ export function SetupScreen(props: SetupScreenProps) {
         </PrimaryButton>
 
         {tossMessage && (
-          <p style={{ color: 'var(--seam)', fontSize: '13px', fontWeight: 600, margin: 0 }}>
+          <p style={{ color: 'var(--surface-accent)', fontSize: '13px', fontWeight: 600, margin: 0 }}>
             {tossMessage}
           </p>
         )}
@@ -422,7 +422,7 @@ export function SetupScreen(props: SetupScreenProps) {
         )}
 
         {props.message && (
-          <p style={{ color: 'var(--seam)', fontSize: '13px', fontWeight: 600, margin: 0 }}>
+          <p style={{ color: 'var(--surface-accent)', fontSize: '13px', fontWeight: 600, margin: 0 }}>
             {props.message}
           </p>
         )}
@@ -516,7 +516,7 @@ export function SetupScreen(props: SetupScreenProps) {
       </Card>
 
       <Card className="sw-stack" style={{ gap: '12px' }}>
-        <span className="sw-micro" style={{ color: 'var(--muted)' }}>
+        <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>
           RULES
         </span>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

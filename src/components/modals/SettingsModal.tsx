@@ -193,7 +193,7 @@ export function SettingsModal({
             <div className="theme-setting" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <strong style={{ fontSize: '13px', color: 'var(--soft)', display: 'block' }}>Theme</strong>
-                <span style={{ fontSize: '11px', color: 'var(--muted)' }}>Choose light or dark visual style</span>
+                <span style={{ fontSize: '11px', color: 'var(--surface-muted)' }}>Choose light or dark visual style</span>
               </div>
               <div className="theme-toggle" role="group" aria-label="Theme selection">
                 <button
@@ -228,7 +228,7 @@ export function SettingsModal({
               DATA MANAGEMENT
             </span>
             {isBusy && (
-              <span style={{ fontSize: '11px', color: 'var(--muted)', fontStyle: 'italic' }}>
+              <span style={{ fontSize: '11px', color: 'var(--surface-muted)', fontStyle: 'italic' }}>
                 {operation === 'exporting' && 'Exporting…'}
                 {operation === 'importing' && 'Importing…'}
                 {operation === 'restoring' && 'Restoring…'}
@@ -284,9 +284,9 @@ export function SettingsModal({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <div>
                 <strong style={{ fontSize: '13px', color: 'var(--soft)' }}>ScoreMate</strong>
-                <span style={{ fontSize: '11px', color: 'var(--muted)', display: 'block' }}>Street cricket, scored cleanly</span>
+                <span style={{ fontSize: '11px', color: 'var(--surface-muted)', display: 'block' }}>Street cricket, scored cleanly</span>
               </div>
-              <span style={{ fontSize: '12px', color: 'var(--muted)', fontWeight: 600 }}>v1.0.0</span>
+              <span style={{ fontSize: '12px', color: 'var(--surface-muted)', fontWeight: 600 }}>v1.0.0</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <button

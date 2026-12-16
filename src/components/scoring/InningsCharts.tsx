@@ -252,7 +252,7 @@ export function InningsCharts({
                         <Tooltip
                           contentStyle={{
                             backgroundColor: 'var(--surface-modal, #0e141c)',
-                            borderColor: 'var(--line, rgba(255,255,255,0.12))',
+                            borderColor: 'var(--surface-line, rgba(255,255,255,0.12))',
                             color: 'var(--text-primary, #f8fafc)',
                             borderRadius: '8px',
                             fontSize: '12px',
@@ -306,7 +306,7 @@ export function InningsCharts({
                         <Tooltip
                           contentStyle={{
                             backgroundColor: 'var(--surface-modal, #0e141c)',
-                            borderColor: 'var(--line, rgba(255,255,255,0.12))',
+                            borderColor: 'var(--surface-line, rgba(255,255,255,0.12))',
                             color: 'var(--text-primary, #f8fafc)',
                             borderRadius: '8px',
                             fontSize: '12px',

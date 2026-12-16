@@ -232,7 +232,7 @@ export function PlayersStatsScreen({
 
         <PrimaryButton
           variant="ghost"
-          style={{ borderColor: 'var(--seam)', color: 'var(--seam)' }}
+          style={{ borderColor: 'var(--surface-accent)', color: 'var(--surface-accent)' }}
           onClick={() => setDeleteDialogOpen(true)}
         >
           Remove profile photo

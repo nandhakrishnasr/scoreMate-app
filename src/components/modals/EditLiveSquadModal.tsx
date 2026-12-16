@@ -351,7 +351,7 @@ export function EditLiveSquadModal({
                     style={{
                       border: 'none',
                       background: 'transparent',
-                      color: 'var(--seam)',
+                      color: 'var(--surface-accent)',
                       fontSize: '20px',
                       fontWeight: 700,
                       minWidth: '40px',
@@ -389,7 +389,7 @@ export function EditLiveSquadModal({
         </Card>
 
         {errorMsg && (
-          <span style={{ color: 'var(--seam)', fontSize: '13px', fontWeight: 600 }}>{errorMsg}</span>
+          <span style={{ color: 'var(--surface-accent)', fontSize: '13px', fontWeight: 600 }}>{errorMsg}</span>
         )}
         {notice && !errorMsg && (
           <span style={{ color: 'var(--pitch)', fontSize: '13px', fontWeight: 600 }}>{notice}</span>
