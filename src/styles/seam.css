@@ -254,14 +254,30 @@ body,
   color: var(--navy);
 }
 
-.sw-chip--seam {
+.sw-chip--seam,
+.sw-chip.is-active.sw-chip--seam,
+[data-surface='navy'] .sw-chip.is-active.sw-chip--seam {
   background: var(--seam);
   color: #FFFFFF;
 }
 
-.sw-chip--ochre {
+.sw-chip--ochre,
+.sw-chip.is-active.sw-chip--ochre,
+[data-surface='navy'] .sw-chip.is-active.sw-chip--ochre {
   background: var(--ochre);
   color: var(--ochre-ink);
+}
+
+.sw-chip--badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  cursor: default;
+}
+
+.sw-chip--badge:active:not(:disabled) {
+  transform: none;
 }
 
 /* -------------------------------------------------------------------------- */

@@ -102,32 +102,73 @@ export function PageHeader({ title, onBack, right }: PageHeaderProps) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Chip & ChipRow                                                             */
+/* Chip, ActionChip, Badge & ChipRow                                          */
 /* -------------------------------------------------------------------------- */
 
+export type ChipTone = 'white' | 'ink' | 'accent' | 'ink-2' | 'seam' | 'ochre'
+
+function getChipToneClass(tone?: ChipTone): string {
+  return tone === 'seam' || tone === 'accent'
+    ? 'sw-chip--seam'
+    : tone === 'ochre'
+      ? 'sw-chip--ochre'
+      : ''
+}
+
 export interface ChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  active?: boolean
-  tone?: 'white' | 'ink' | 'accent' | 'ink-2' | 'seam' | 'ochre'
+  active: boolean
+  tone?: ChipTone
 }
 
 export function Chip({
-  active = false,
+  active,
   tone,
   className = '',
   type = 'button',
   ...props
 }: ChipProps) {
-  const toneClass =
-    tone === 'seam' || tone === 'accent'
-      ? 'sw-chip--seam'
-      : tone === 'ochre'
-        ? 'sw-chip--ochre'
-        : ''
+  const toneClass = getChipToneClass(tone)
   return (
     <button
       type={type}
       aria-pressed={active}
       className={`sw-chip ${active ? 'is-active' : ''} ${toneClass} ${className}`.trim()}
+      {...props}
+    />
+  )
+}
+
+export interface ActionChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  emphasis?: boolean
+  tone?: ChipTone
+}
+
+export function ActionChip({
+  emphasis = false,
+  tone,
+  className = '',
+  type = 'button',
+  ...props
+}: ActionChipProps) {
+  const toneClass = getChipToneClass(tone)
+  return (
+    <button
+      type={type}
+      className={`sw-chip ${emphasis ? 'is-active' : ''} ${toneClass} ${className}`.trim()}
+      {...props}
+    />
+  )
+}
+
+export interface BadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'onClick'> {
+  tone?: ChipTone
+}
+
+export function Badge({ tone, className = '', ...props }: BadgeProps) {
+  const toneClass = getChipToneClass(tone)
+  return (
+    <span
+      className={`sw-chip sw-chip--badge ${toneClass} ${className}`.trim()}
       {...props}
     />
   )
@@ -214,6 +255,7 @@ export function FlipDigits({ value, size = 'md', ariaLabel }: FlipDigitsProps) {
   const chars = String(value).split('')
   return (
     <span
+      role="img"
       className={`sw-flip-group ${size === 'sm' ? 'sw-flip-group--sm' : ''}`}
       aria-label={ariaLabel ?? String(value)}
     >
@@ -258,10 +300,11 @@ export interface BallPipProps {
 export function BallPip({ label = '', state = 'empty' }: BallPipProps) {
   return (
     <span
+      role="img"
       className={`sw-pip sw-pip--${state}`}
       aria-label={state === 'empty' ? 'Empty ball' : label || state}
     >
-      {state === 'empty' ? '·' : label}
+      <span aria-hidden="true">{state === 'empty' ? '·' : label}</span>
     </span>
   )
 }
@@ -274,7 +317,7 @@ export function BallPipRow({
   ariaLabel?: string
 }) {
   return (
-    <div className="sw-pip-row" aria-label={ariaLabel}>
+    <div className="sw-pip-row" role="group" aria-label={ariaLabel}>
       {children}
     </div>
   )

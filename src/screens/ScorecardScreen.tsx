@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import {
+  ActionChip,
+  Badge,
   BottomSheet,
   Card,
   Chip,
@@ -170,9 +172,9 @@ export function ScorecardScreen({
         title="Match story"
         onBack={onBack}
         right={
-          <Chip active onClick={() => setShareOpen(true)}>
+          <ActionChip emphasis onClick={() => setShareOpen(true)}>
             Share
-          </Chip>
+          </ActionChip>
         }
       />
 
@@ -222,9 +224,9 @@ export function ScorecardScreen({
                   {topBatter.name}
                 </strong>
               </div>
-              <Chip tone="ochre">
+              <Badge tone="ochre">
                 {topBatter.runs} ({topBatter.balls})
-              </Chip>
+              </Badge>
             </div>
           </>
         )}

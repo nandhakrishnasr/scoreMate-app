@@ -1,6 +1,7 @@
 import { useMemo, useState, useRef, type ChangeEvent } from 'react'
 import { BottomNav } from '../components/common/BottomNav'
 import {
+  ActionChip,
   Avatar,
   BottomSheet,
   Card,
@@ -100,7 +101,7 @@ export function PlayersStatsScreen({
         <PageHeader
           title={player.name}
           onBack={() => setSelectedPlayer(null)}
-          right={<Chip onClick={() => playerImageInput.current?.click()}>Edit</Chip>}
+          right={<ActionChip onClick={() => playerImageInput.current?.click()}>Edit</ActionChip>}
         />
         <input
           ref={playerImageInput}
@@ -269,15 +270,15 @@ export function PlayersStatsScreen({
             <Chip active={searchOpen} onClick={() => setSearchOpen((p) => !p)}>
               {searchOpen ? 'Close' : 'Search'}
             </Chip>
-            <Chip
-              active
+            <ActionChip
+              emphasis
               onClick={() => {
                 setNewPlayerName('')
                 setAddPlayerOpen(true)
               }}
             >
               + Player
-            </Chip>
+            </ActionChip>
           </div>
         }
       />

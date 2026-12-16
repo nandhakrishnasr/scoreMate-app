@@ -395,12 +395,14 @@ export function SetupScreen(props: SetupScreenProps) {
             <span className="sw-caption">Opted to</span>
             <div style={{ display: 'flex', gap: '8px' }}>
               <Chip
+                active={props.decision === 'bat'}
                 tone={props.decision === 'bat' ? 'seam' : undefined}
                 onClick={() => props.setDecision('bat')}
               >
                 Bat
               </Chip>
               <Chip
+                active={props.decision === 'bowl'}
                 tone={props.decision === 'bowl' ? 'seam' : undefined}
                 onClick={() => props.setDecision('bowl')}
               >

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   Avatar,
+  Badge,
   BallPip,
   BallPipRow,
   BottomSheet,
@@ -73,7 +74,7 @@ export function StyleguideScreen({ onExit }: { onExit: () => void }) {
         <Chip active={chip === 'all'} onClick={() => setChip('all')}>All</Chip>
         <Chip active={chip === 'top'} onClick={() => setChip('top')}>Top rated</Chip>
         <Chip active={chip === 'pts'} onClick={() => setChip('pts')}>Points &amp; NRR</Chip>
-        <Chip tone="ochre">Player of Match</Chip>
+        <Badge tone="ochre">Player of Match</Badge>
       </ChipRow>
 
       {/* HeroCard + FlipDigits + BallPips + StatBar */}
