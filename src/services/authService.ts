@@ -22,91 +22,33 @@ import {
   updateProfile,
 } from 'firebase/auth'
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication'
-import { firebaseAuth, isFirebaseConfigured } from './firebase'
+import {
+  getFirebaseAuth,
+  isFirebaseConfigured,
+  setCachedAuthUser,
+} from './firebase'
 import type { AuthUser, CredentialCollisionInfo } from '../types/auth'
 import { formatFirebaseUser } from '../types/auth'
 import { normalizePhoneNumber } from '../utils/phoneUtils'
+import {
+  OFFLINE_GUEST_KEY,
+  isOfflineGuestActive,
+  setOfflineGuestActive,
+  mapAuthError,
+  setAuthSessionHint,
+  setPendingAuthRedirect,
+} from '../utils/authUtils'
 
-export const OFFLINE_GUEST_KEY = 'scoremate-offline-guest'
+export {
+  OFFLINE_GUEST_KEY,
+  isOfflineGuestActive,
+  setOfflineGuestActive,
+  mapAuthError,
+}
 
 export interface PhoneOtpResult {
   verificationId?: string
   confirmationResult?: ConfirmationResult
-}
-
-// Convert raw Firebase error codes into human-readable user messages
-export function mapAuthError(err: unknown): string {
-  if (!err || typeof err !== 'object') return 'An unexpected error occurred. Please try again.'
-  const code = (err as { code?: string }).code ?? ''
-  const message = (err as { message?: string }).message ?? ''
-
-  switch (code) {
-    case 'auth/admin-restricted-operation':
-      return 'Anonymous sign-in is disabled in Firebase Console. Please enable Anonymous provider under Authentication > Sign-in method.'
-    case 'auth/invalid-email':
-      return 'Please enter a valid email address.'
-    case 'auth/user-disabled':
-      return 'This account has been disabled. Please contact support.'
-    case 'auth/user-not-found':
-    case 'auth/wrong-password':
-    case 'auth/invalid-credential':
-      return 'Incorrect email or password.'
-    case 'auth/email-already-in-use':
-      return 'An account with this email already exists. Try signing in instead.'
-    case 'auth/weak-password':
-      return 'Password should be at least 6 characters.'
-    case 'auth/network-request-failed':
-      return 'Network unavailable. Please check your internet connection.'
-    case 'auth/too-many-requests':
-      return 'Too many failed attempts. Please try again later.'
-    case 'auth/invalid-phone-number':
-      return 'Please enter a valid phone number with country code (e.g. +1 555 123 4567).'
-    case 'auth/invalid-verification-code':
-      return 'Invalid or expired OTP code. Please check and try again.'
-    case 'auth/code-expired':
-      return 'OTP has expired. Please request a new code.'
-    case 'auth/quota-exceeded':
-      return 'SMS quota exceeded for today. Please try again later.'
-    case 'auth/credential-already-in-use':
-      return 'This credential is already linked to another account.'
-    case 'auth/popup-closed-by-user':
-      return 'Sign-in window was closed before completing.'
-    case 'auth/popup-blocked':
-      return 'Popup was blocked by the browser. Please allow popups or try again.'
-    case 'auth/unauthorized-domain':
-      return 'This domain is not authorized in Firebase Console (Authentication → Settings → Authorized domains).'
-    case 'auth/operation-not-allowed':
-      return 'This sign-in method is disabled in Firebase Console (Authentication → Sign-in method).'
-    case 'auth/requires-recent-login':
-      return 'Please re-authenticate and try again.'
-    default:
-      if (message.includes('16') || message.includes('Account reauth failed')) {
-        return 'Google Sign-In failed [16]. Please ensure the Android SHA-1 fingerprint is registered in Firebase Console.'
-      }
-      if (message.includes('format of the phone number') || message.includes('E.164')) {
-        return 'Please enter a valid phone number with country code (e.g. +91 98765 43210).'
-      }
-      if (message.includes('BILLING_NOT_ENABLED') || message.includes('billing')) {
-        return 'Phone authentication requires enabling Phone Provider or adding test numbers in Firebase Console.'
-      }
-      if (message.includes('offline') || message.includes('network')) {
-        return 'Network error. Please verify your connection.'
-      }
-      return message || 'Authentication failed. Please try again.'
-  }
-}
-
-// Check if device is in offline guest mode
-export function isOfflineGuestActive(): boolean {
-  return localStorage.getItem(OFFLINE_GUEST_KEY) === 'true'
-}
-
-export function setOfflineGuestActive(active: boolean): void {
-  if (active) {
-    localStorage.setItem(OFFLINE_GUEST_KEY, 'true')
-  } else {
-    localStorage.removeItem(OFFLINE_GUEST_KEY)
-  }
 }
 
 // Track web RecaptchaVerifier so repeat Send/Resend OTP calls never collide
@@ -126,36 +68,51 @@ function clearRecaptchaVerifier(): void {
 export const authService = {
   // Check for pending web OAuth redirect sign-in result
   async completeRedirectSignIn(): Promise<AuthUser | null> {
-    if (Capacitor.isNativePlatform()) return null
+    if (Capacitor.isNativePlatform()) {
+      setPendingAuthRedirect(false)
+      return null
+    }
     try {
+      const firebaseAuth = await getFirebaseAuth()
       const result = await getRedirectResult(firebaseAuth)
       if (result?.user) {
         setOfflineGuestActive(false)
+        setAuthSessionHint(true)
+        setCachedAuthUser(result.user)
         return formatFirebaseUser(result.user)
       }
       return null
     } catch (err) {
       console.warn('Redirect sign-in check warning:', err)
       throw err
+    } finally {
+      setPendingAuthRedirect(false)
     }
   },
   // 1. Email & Password Sign In
   async signInWithEmail(email: string, pass: string): Promise<AuthUser> {
     setOfflineGuestActive(false)
+    const firebaseAuth = await getFirebaseAuth()
     const result = await signInWithEmailAndPassword(firebaseAuth, email.trim(), pass)
+    setAuthSessionHint(true)
+    setCachedAuthUser(result.user)
     return formatFirebaseUser(result.user)!
   },
 
   // 2. Email & Password Sign Up
   async signUpWithEmail(email: string, pass: string): Promise<AuthUser> {
     setOfflineGuestActive(false)
+    const firebaseAuth = await getFirebaseAuth()
     const result = await createUserWithEmailAndPassword(firebaseAuth, email.trim(), pass)
+    setAuthSessionHint(true)
+    setCachedAuthUser(result.user)
     return formatFirebaseUser(result.user)!
   },
 
   // 3. Google Sign-In with Native-to-JS Bridge
   async signInWithGoogle(): Promise<AuthUser> {
     setOfflineGuestActive(false)
+    const firebaseAuth = await getFirebaseAuth()
     if (Capacitor.isNativePlatform()) {
       // Step A: Native Google Play / iOS sign-in (skipNativeAuth ensures native plugin returns tokens without creating a duplicate native session)
       const nativeResult = await FirebaseAuthentication.signInWithGoogle({
@@ -168,6 +125,8 @@ export const authService = {
       // Step B: Bridge credential to Firebase JS SDK session (canonical session)
       const credential = GoogleAuthProvider.credential(idToken, nativeResult.credential?.accessToken)
       const jsResult = await signInWithCredential(firebaseAuth, credential)
+      setAuthSessionHint(true)
+      setCachedAuthUser(jsResult.user)
       return formatFirebaseUser(jsResult.user)!
     } else {
       // Web / Dev mode
@@ -175,10 +134,13 @@ export const authService = {
       provider.setCustomParameters({ prompt: 'select_account' })
       try {
         const result = await signInWithPopup(firebaseAuth, provider)
+        setAuthSessionHint(true)
+        setCachedAuthUser(result.user)
         return formatFirebaseUser(result.user)!
       } catch (err) {
         const code = (err as { code?: string }).code
         if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
+          setPendingAuthRedirect(true)
           await signInWithRedirect(firebaseAuth, provider)
           // Page is redirecting to Google — wait so UI doesn't falsely navigate as guest
           return new Promise<AuthUser>(() => {})
@@ -191,6 +153,7 @@ export const authService = {
   // 4. Apple Sign-In with Native-to-JS Bridge
   async signInWithApple(): Promise<AuthUser> {
     setOfflineGuestActive(false)
+    const firebaseAuth = await getFirebaseAuth()
     if (Capacitor.isNativePlatform()) {
       // Step A: Native iOS Apple Sign-In sheet (skipNativeAuth ensures tokens are returned for JS SDK bridging)
       const nativeResult = await FirebaseAuthentication.signInWithApple({ skipNativeAuth: true })
@@ -204,11 +167,15 @@ export const authService = {
         rawNonce: nativeResult.credential?.nonce,
       })
       const jsResult = await signInWithCredential(firebaseAuth, credential)
+      setAuthSessionHint(true)
+      setCachedAuthUser(jsResult.user)
       return formatFirebaseUser(jsResult.user)!
     } else {
       // Web / Dev mode fallback
       const provider = new OAuthProvider('apple.com')
       const result = await signInWithPopup(firebaseAuth, provider)
+      setAuthSessionHint(true)
+      setCachedAuthUser(result.user)
       return formatFirebaseUser(result.user)!
     }
   },
@@ -272,6 +239,7 @@ export const authService = {
       if (container) {
         container.innerHTML = ''
       }
+      const firebaseAuth = await getFirebaseAuth()
       const appVerifier = new RecaptchaVerifier(firebaseAuth, recaptchaElementId, {
         size: 'invisible',
       })
@@ -299,14 +267,19 @@ export const authService = {
     const cleanCode = verificationCode.trim()
     if (Capacitor.isNativePlatform()) {
       if (!otpResult.verificationId) throw new Error('Missing verificationId.')
+      const firebaseAuth = await getFirebaseAuth()
       // Bridge credential directly to Firebase JS SDK (do not double-consume verificationId on native first)
       const credential = PhoneAuthProvider.credential(otpResult.verificationId, cleanCode)
       const jsResult = await signInWithCredential(firebaseAuth, credential)
+      setAuthSessionHint(true)
+      setCachedAuthUser(jsResult.user)
       return formatFirebaseUser(jsResult.user)!
     } else {
       if (!otpResult.confirmationResult) throw new Error('Missing confirmationResult.')
       const result: UserCredential = await otpResult.confirmationResult.confirm(cleanCode)
       clearRecaptchaVerifier()
+      setAuthSessionHint(true)
+      setCachedAuthUser(result.user)
       return formatFirebaseUser(result.user)!
     }
   },
@@ -318,9 +291,12 @@ export const authService = {
 
     // Silently try Firebase Anonymous Auth in the background without blocking navigation
     if (isFirebaseConfigured() && (typeof navigator === 'undefined' || navigator.onLine)) {
-      void signInAnonymously(firebaseAuth)
-        .then(() => {
+      void getFirebaseAuth()
+        .then((firebaseAuth) => signInAnonymously(firebaseAuth))
+        .then((res) => {
           setOfflineGuestActive(false)
+          setAuthSessionHint(true)
+          setCachedAuthUser(res.user)
         })
         .catch(() => {
           // Stay in offline guest mode cleanly
@@ -332,12 +308,16 @@ export const authService = {
 
   // 8. Password Reset Email
   async sendPasswordReset(email: string): Promise<void> {
+    const firebaseAuth = await getFirebaseAuth()
     await sendPasswordResetEmail(firebaseAuth, email.trim())
   },
 
   // 9. Sign Out
   async signOut(): Promise<void> {
     setOfflineGuestActive(false)
+    setAuthSessionHint(false)
+    setPendingAuthRedirect(false)
+    setCachedAuthUser(null)
     if (Capacitor.isNativePlatform()) {
       try {
         await FirebaseAuthentication.signOut()
@@ -345,11 +325,13 @@ export const authService = {
         // Continue even if native signOut encounters local state warning
       }
     }
+    const firebaseAuth = await getFirebaseAuth()
     await firebaseSignOut(firebaseAuth)
   },
 
   // 10. Account Linking: Upgrade Guest to Permanent Email Account
   async linkGuestWithEmail(email: string, pass: string): Promise<AuthUser | CredentialCollisionInfo> {
+    const firebaseAuth = await getFirebaseAuth()
     const currentUser = firebaseAuth.currentUser
     if (!currentUser) throw new Error('No active user session to link.')
 
@@ -357,6 +339,8 @@ export const authService = {
     try {
       const result = await linkWithCredential(currentUser, credential)
       setOfflineGuestActive(false)
+      setAuthSessionHint(true)
+      setCachedAuthUser(result.user)
       return formatFirebaseUser(result.user)!
     } catch (err: unknown) {
       const code = (err as { code?: string }).code
@@ -373,6 +357,7 @@ export const authService = {
 
   // 11. Account Linking: Upgrade Guest to Google Account
   async linkGuestWithGoogle(): Promise<AuthUser | CredentialCollisionInfo> {
+    const firebaseAuth = await getFirebaseAuth()
     const currentUser = firebaseAuth.currentUser
     if (!currentUser) throw new Error('No active user session to link.')
 
@@ -394,6 +379,8 @@ export const authService = {
     try {
       const result = await linkWithCredential(currentUser, credential)
       setOfflineGuestActive(false)
+      setAuthSessionHint(true)
+      setCachedAuthUser(result.user)
       return formatFirebaseUser(result.user)!
     } catch (err: unknown) {
       const code = (err as { code?: string }).code
@@ -410,6 +397,7 @@ export const authService = {
 
   // 12. Account Linking: Upgrade Guest to Apple Account
   async linkGuestWithApple(): Promise<AuthUser | CredentialCollisionInfo> {
+    const firebaseAuth = await getFirebaseAuth()
     const currentUser = firebaseAuth.currentUser
     if (!currentUser) throw new Error('No active user session to link.')
 
@@ -432,6 +420,8 @@ export const authService = {
     try {
       const result = await linkWithCredential(currentUser, credential)
       setOfflineGuestActive(false)
+      setAuthSessionHint(true)
+      setCachedAuthUser(result.user)
       return formatFirebaseUser(result.user)!
     } catch (err: unknown) {
       const code = (err as { code?: string }).code
@@ -448,6 +438,7 @@ export const authService = {
 
   // 13. Update User Profile (Display Name & Photo URL)
   async updateUserProfile(profile: { displayName?: string; photoURL?: string | null }): Promise<AuthUser> {
+    const firebaseAuth = await getFirebaseAuth()
     const currentUser = firebaseAuth.currentUser
     if (currentUser) {
       // Save local avatar cache immediately

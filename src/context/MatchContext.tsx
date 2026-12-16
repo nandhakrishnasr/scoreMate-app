@@ -5,8 +5,7 @@ import { matchRepository } from '../services/repositories/matchRepository.ts'
 import { migrateLocalStorageToIndexedDB } from '../services/migrationService.ts'
 import { toCompletedMatch, type PersistedMatchRecord } from '../types/database.ts'
 import { generateUUID } from '../utils/uuid'
-import { firebaseAuth } from '../services/firebase'
-import { syncService } from '../services/syncService.ts'
+import { getCurrentUid } from '../services/firebase'
 
 type ScoringApi = ReturnType<typeof useScoring>
 const ACTIVE_MATCH_KEY = 'gully-scorer-active-match'
@@ -165,7 +164,7 @@ export function useMatchState(): MatchState {
 
     async function initPersistence() {
       try {
-        await migrateLocalStorageToIndexedDB(firebaseAuth.currentUser?.uid ?? null)
+        await migrateLocalStorageToIndexedDB(getCurrentUid())
 
         // 1. Load completed matches from IndexedDB
         const persistedCompleted = await matchRepository.listMatches({ status: 'completed' })
@@ -226,8 +225,8 @@ export function useMatchState(): MatchState {
         if (isMounted) {
           completedMatchesLoaded.current = true
           storageReady.current = true
-          if (firebaseAuth.currentUser?.uid) {
-            void syncService.syncAll()
+          if (getCurrentUid()) {
+            void import('../services/syncService.ts').then(({ syncService }) => syncService.syncAll())
           }
         }
       }
@@ -283,7 +282,7 @@ export function useMatchState(): MatchState {
       schemaVersion: 1,
       matchId,
       status: 'in_progress',
-      ownerUid: firebaseAuth.currentUser?.uid ?? null,
+      ownerUid: getCurrentUid(),
       createdAt: createdAtRef.current,
       updatedAt: new Date().toISOString(),
       teamOne,

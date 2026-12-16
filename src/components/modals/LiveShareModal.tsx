@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import Icon from '../Icon.tsx'
 import type { LiveMatchSnapshot } from '../../types/match.ts'
 import { encodeLiveMatchToUrl, deliverLiveShare, shortenLiveUrl } from '../../services/liveShareService.ts'
-import { buildCloudLiveUrl } from '../../services/liveStreamCloudService.ts'
+import { buildCloudLiveUrl } from '../../utils/liveStreamUtils.ts'
 
 export interface LiveShareModalProps {
   isOpen: boolean

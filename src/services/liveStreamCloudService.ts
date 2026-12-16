@@ -1,6 +1,5 @@
-import { doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore'
-import { firebaseAuth, isFirebaseConfigured } from './firebase.ts'
-import { firestoreDb } from './firestore.ts'
+import { getCurrentUid, isFirebaseConfigured } from './firebase.ts'
+import { getFirestoreDb } from './firestore.ts'
 import type { LiveMatchSnapshot } from '../types/match.ts'
 
 const CLOUD_HASH_PREFIX = '#live-cloud='
@@ -328,23 +327,41 @@ export function subscribeToCloudLiveMatch(
     return () => {}
   }
   const cleanCode = shareCode.trim().toUpperCase()
-  const ref = doc(firestoreDb, 'liveMatches', cleanCode)
-  return onSnapshot(
-    ref,
-    (snap) => {
-      if (!snap.exists()) {
-        onError?.(`Live stream "${cleanCode}" has ended or was not found.`)
-        return
-      }
-      const data = snap.data() as { snapshot?: unknown }
-      if (isValidLiveMatchSnapshot(data?.snapshot)) {
-        onUpdate(data.snapshot)
-      } else {
-        onError?.('Received malformed live match data.')
-      }
-    },
-    (err) => {
-      onError?.(err.message || 'Could not connect to live stream.')
-    },
-  )
+  let disposed = false
+  let unsubFirestore: (() => void) | null = null
+
+  void Promise.all([getFirestoreDb(), import('firebase/firestore')])
+    .then(([firestoreDb, { doc, onSnapshot }]) => {
+      if (disposed) return
+      const ref = doc(firestoreDb, 'liveMatches', cleanCode)
+      unsubFirestore = onSnapshot(
+        ref,
+        (snap) => {
+          if (disposed) return
+          if (!snap.exists()) {
+            onError?.(`Live stream "${cleanCode}" has ended or was not found.`)
+            return
+          }
+          const data = snap.data() as { snapshot?: unknown }
+          if (isValidLiveMatchSnapshot(data?.snapshot)) {
+            onUpdate(data.snapshot)
+          } else {
+            onError?.('Received malformed live match data.')
+          }
+        },
+        (err) => {
+          if (disposed) return
+          onError?.(err.message || 'Could not connect to live stream.')
+        },
+      )
+    })
+    .catch((err) => {
+      if (disposed) return
+      onError?.(err instanceof Error ? err.message : 'Could not connect to live stream.')
+    })
+
+  return () => {
+    disposed = true
+    unsubFirestore?.()
+  }
 }

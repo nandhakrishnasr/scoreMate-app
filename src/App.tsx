@@ -1,12 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as CapacitorApp } from '@capacitor/app'
-import { LoginScreen } from './screens/LoginScreen'
 import { SetupScreen } from './screens/SetupScreen'
 import { LiveScreen } from './screens/LiveScreen'
 import { ConfirmModal } from './components/modals/ConfirmModal'
 import { decodeLiveMatchFromUrl } from './services/liveShareService'
-import { extractCloudLiveCodeFromUrl } from './services/liveStreamCloudService'
+import { extractCloudLiveCodeFromUrl } from './utils/liveStreamUtils'
 import type { LiveMatchSnapshot } from './types/match'
 import { MatchProvider, useMatchState } from './context/MatchContext'
 import { SettingsContext } from './context/SettingsContext'
@@ -17,13 +16,17 @@ import { computeBackAction, type BackState } from './services/navigationService'
 import { THEME_KEY } from './services/storageService'
 import { resolveInitialTheme, applyTheme, type Theme } from './utils/theme'
 import { matchRepository } from './services/repositories/matchRepository'
-import { syncService } from './services/syncService'
+import { getCurrentUid } from './services/firebase'
 import { toCompletedMatch } from './types/database'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
 import { OnboardingOverlay } from './components/common/OnboardingOverlay'
 import './index.css'
 import './styles/seam.css'
+
+const LoginScreen = lazy(() =>
+  import('./screens/LoginScreen').then((m) => ({ default: m.LoginScreen })),
+)
 
 const MatchOptionsScreen = lazy(() =>
   import('./screens/MatchOptionsScreen').then((m) => ({ default: m.MatchOptionsScreen })),
@@ -585,7 +588,11 @@ function AppContent() {
                         playerOfMatch,
                         updatedAt: new Date().toISOString(),
                       })
-                      void syncService.syncMatch(targetMatchId)
+                      if (getCurrentUid()) {
+                        void import('./services/syncService').then(({ syncService }) =>
+                          syncService.syncMatch(targetMatchId)
+                        )
+                      }
                     }
                   } catch {
                     // Best-effort persistence; in-memory state already updated
@@ -684,32 +691,7 @@ function AppContent() {
     )
   }
 
-  if (loading) {
-    return (
-      <div
-        className="app-shell"
-        style={{
-          display: 'grid',
-          placeItems: 'center',
-          minHeight: '100vh',
-          background: 'var(--bg)',
-        }}
-      >
-        <div style={{ textAlign: 'center' }}>
-          <img
-            src="/scoremate.png"
-            alt="ScoreMate"
-            style={{ width: '64px', height: '64px', marginBottom: '16px' }}
-          />
-          <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
-            Starting ScoreMate…
-          </p>
-        </div>
-      </div>
-    )
-  }
-
-  // Offline-first: open straight into Match Day without blocking on a login wall.
+  // Offline-first: open straight into Match Day without blocking on a login wall or auth splash.
   // Users can sign in or switch accounts anytime via Profile -> Sign in.
 
   return (

@@ -3,10 +3,15 @@ import { useContext, useState, useEffect } from 'react'
 import Icon from '../Icon'
 import { NavigationContext } from '../../context/NavigationContext.ts'
 import { AuthContext } from '../../context/AuthContext'
-import { firebaseAuth } from '../../services/firebase.ts'
-import { syncService, type SyncState, type SyncDetails } from '../../services/syncService.ts'
-import { formatFirebaseUser, type AuthUser } from '../../types/auth.ts'
-import { isOfflineGuestActive } from '../../services/authService.ts'
+import {
+  getSyncState,
+  getSyncDetails,
+  subscribeSyncState,
+  type SyncState,
+  type SyncDetails,
+} from '../../services/syncState.ts'
+import { formatFirebaseUser } from '../../types/auth.ts'
+import { isOfflineGuestActive } from '../../utils/authUtils.ts'
 
 export interface HeaderProps {
   title: ReactNode
@@ -34,39 +39,20 @@ export function Header({
 }: HeaderProps) {
   useContext(NavigationContext)
   const authContext = useContext(AuthContext)
-  const [syncState, setSyncState] = useState<SyncState>(syncService.getSyncState())
-  const [syncDetails, setSyncDetails] = useState<SyncDetails>(() => syncService.getSyncDetails())
-  const [localAuthUser, setLocalAuthUser] = useState<AuthUser | null>(() => {
-    if (firebaseAuth.currentUser) {
-      return formatFirebaseUser(firebaseAuth.currentUser)
-    }
-    if (isOfflineGuestActive()) {
-      return formatFirebaseUser(null, true)
-    }
-    return null
-  })
+  const [syncState, setSyncState] = useState<SyncState>(() => getSyncState())
+  const [syncDetails, setSyncDetails] = useState<SyncDetails>(() => getSyncDetails())
 
   useEffect(() => {
-    const unsubAuth = firebaseAuth.onAuthStateChanged((user) => {
-      if (user) {
-        setLocalAuthUser(formatFirebaseUser(user))
-      } else if (isOfflineGuestActive()) {
-        setLocalAuthUser(formatFirebaseUser(null, true))
-      } else {
-        setLocalAuthUser(null)
-      }
-    })
-    const unsubSync = syncService.subscribeSyncState((state, details) => {
+    const unsubSync = subscribeSyncState((state, details) => {
       setSyncState(state)
       setSyncDetails(details)
     })
     return () => {
-      unsubAuth()
       unsubSync()
     }
   }, [])
 
-  const authUser = authContext?.user ?? localAuthUser
+  const authUser = authContext?.user ?? (isOfflineGuestActive() ? formatFirebaseUser(null, true) : null)
   const isGuest = !authUser || authUser.isAnonymous || authUser.isOfflineGuest
   const isOnlineAuth = Boolean(authUser && !isGuest)
 
@@ -121,7 +107,7 @@ export function Header({
                 console.error('[SyncIndicator] Last sync error:', syncDetails.lastError)
               }
               if (isOnlineAuth) {
-                void syncService.syncAll()
+                void import('../../services/syncService.ts').then(({ syncService }) => syncService.syncAll())
               }
             }}
             aria-label={`Sync status: ${syncLabel}`}

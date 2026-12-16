@@ -25,7 +25,7 @@ import { useMatch } from '../context/MatchContext'
 import { useSeamTheme } from '../context/ThemeContext'
 import { teamRepository } from '../services/repositories/teamRepository'
 import { aggregateTeamStats, getInitials } from '../services/statsService'
-import { syncService, type SyncState } from '../services/syncService'
+import { getSyncState, subscribeSyncState, type SyncState } from '../services/syncState'
 import type { Screen } from '../types/match'
 
 export interface SetupScreenProps {
@@ -74,7 +74,7 @@ export function SetupScreen(props: SetupScreenProps) {
   const [flipCount, setFlipCount] = useState(0)
   const [tossMessage, setTossMessage] = useState('')
   const [savedTeamNames, setSavedTeamNames] = useState<string[]>([])
-  const [syncState, setSyncState] = useState<SyncState>(() => syncService.getSyncState())
+  const [syncState, setSyncState] = useState<SyncState>(() => getSyncState())
   const flipTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -89,7 +89,7 @@ export function SetupScreen(props: SetupScreenProps) {
         setSavedTeamNames(names)
       })
       .catch(() => {})
-    const unsubSync = syncService.subscribeSyncState((s) => setSyncState(s))
+    const unsubSync = subscribeSyncState((s) => setSyncState(s))
     return () => {
       active = false
       unsubSync()
