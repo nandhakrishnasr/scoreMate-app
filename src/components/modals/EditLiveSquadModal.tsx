@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import {
+  ActionChip,
   Avatar,
   BottomSheet,
   Card,
-  Chip,
   ListRow,
   PrimaryButton,
   SegmentedControl,
@@ -266,15 +266,15 @@ export function EditLiveSquadModal({
             <span className="sw-caption">Includes any common player</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Chip mode="action" disabled={teamLimit <= minAllowedSize} onClick={() => handleAdjustTeamSize(-1)}>
+            <ActionChip disabled={teamLimit <= minAllowedSize} onClick={() => handleAdjustTeamSize(-1)}>
               −
-            </Chip>
+            </ActionChip>
             <strong className="sw-display tabular-nums" style={{ fontSize: '22px', minWidth: '24px', textAlign: 'center' }}>
               {teamLimit}
             </strong>
-            <Chip mode="action" disabled={teamLimit >= 15} onClick={() => handleAdjustTeamSize(1)}>
+            <ActionChip disabled={teamLimit >= 15} onClick={() => handleAdjustTeamSize(1)}>
               +
-            </Chip>
+            </ActionChip>
           </div>
         </Card>
 

@@ -1,6 +1,7 @@
 import { useMemo, useState, useRef, type ChangeEvent } from 'react'
 import { BottomNav } from '../components/common/BottomNav'
 import {
+  ActionChip,
   Avatar,
   BallPip,
   BallPipRow,
@@ -130,7 +131,7 @@ export function TeamsScreen({ matches, stats: propStats, setScreen }: TeamsScree
           title={selectedTeamStat.name}
           onBack={() => setSelectedTeam(null)}
           right={
-            <Chip mode="action" onClick={() => teamImageInput.current?.click()}>Edit</Chip>
+            <ActionChip onClick={() => teamImageInput.current?.click()}>Edit</ActionChip>
           }
         />
         <input

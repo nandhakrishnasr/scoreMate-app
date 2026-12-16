@@ -244,20 +244,6 @@ body,
   transform: scale(0.98);
 }
 
-span.sw-chip,
-.sw-chip--badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  cursor: default;
-}
-
-span.sw-chip:active,
-.sw-chip--badge:active {
-  transform: none;
-}
-
 .sw-chip.is-active {
   background: var(--navy);
   color: var(--cream);
@@ -280,6 +266,18 @@ span.sw-chip:active,
 [data-surface='navy'] .sw-chip.is-active.sw-chip--ochre {
   background: var(--ochre);
   color: var(--ochre-ink);
+}
+
+.sw-chip--badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  cursor: default;
+}
+
+.sw-chip--badge:active:not(:disabled) {
+  transform: none;
 }
 
 /* -------------------------------------------------------------------------- */

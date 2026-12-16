@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import {
+  ActionChip,
   Avatar,
   BottomSheet,
   Card,
-  Chip,
   ListRow,
   PageHeader,
   PrimaryButton,
@@ -250,13 +250,12 @@ export function PlayersScreen(props: PlayersScreenProps) {
       </div>
 
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        <Chip
-          mode="action"
+        <ActionChip
           disabled={isPulling === team}
           onClick={() => { void handlePullPreviousSquad(team, teamName) }}
         >
           {isPulling === team ? 'Loading…' : 'Pull previous squad'}
-        </Chip>
+        </ActionChip>
       </div>
 
       {squadNotice?.team === team && (
@@ -350,23 +349,21 @@ export function PlayersScreen(props: PlayersScreenProps) {
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-            <Chip
-              mode="action"
+            <ActionChip
               disabled={teamLimit <= Math.max(2, props.homePlayers.length, props.visitorPlayers.length)}
               onClick={() => adjustTeamSize(-1)}
             >
               −
-            </Chip>
+            </ActionChip>
             <strong className="sw-display tabular-nums" style={{ fontSize: '22px', minWidth: '24px', textAlign: 'center' }}>
               {teamLimit}
             </strong>
-            <Chip
-              mode="action"
+            <ActionChip
               disabled={teamLimit >= 15}
               onClick={() => adjustTeamSize(1)}
             >
               +
-            </Chip>
+            </ActionChip>
           </div>
         </Card>
       )}
@@ -381,13 +378,12 @@ export function PlayersScreen(props: PlayersScreenProps) {
               Add a common player to both teams (auto-expands team size if full)
             </span>
           </div>
-          <Chip
-            mode="action"
+          <ActionChip
             emphasis
             onClick={() => openPlayerForm('home', undefined, undefined, true)}
           >
             + Common
-          </Chip>
+          </ActionChip>
         </Card>
       )}
 

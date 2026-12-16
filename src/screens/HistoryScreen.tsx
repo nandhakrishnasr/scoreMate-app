@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from 'react'
 import { BottomNav } from '../components/common/BottomNav'
 import {
+  ActionChip,
   BottomSheet,
   Card,
   Chip,
@@ -202,9 +203,9 @@ export function HistoryScreen({
         right={
           <>
             <span className="sw-status-chip tabular-nums">{matches.length}</span>
-            <Chip mode="action" onClick={() => setFilterSheetOpen(true)}>
+            <ActionChip onClick={() => setFilterSheetOpen(true)}>
               {teamFilter === 'ALL' ? 'Filter' : teamFilter}
-            </Chip>
+            </ActionChip>
           </>
         }
       />
@@ -384,16 +385,15 @@ export function HistoryScreen({
                     </span>
                   </button>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <Chip mode="action" onClick={() => setPosterMatch(match)}>Poster</Chip>
-                    <Chip mode="action" onClick={() => exportMatchCsv(match)}>CSV</Chip>
-                    <Chip mode="action" onClick={() => exportMatchImage(match)}>Image</Chip>
-                    <Chip
-                      mode="action"
+                    <ActionChip onClick={() => setPosterMatch(match)}>Poster</ActionChip>
+                    <ActionChip onClick={() => exportMatchCsv(match)}>CSV</ActionChip>
+                    <ActionChip onClick={() => exportMatchImage(match)}>Image</ActionChip>
+                    <ActionChip
                       onClick={() => setMatchToDelete(match)}
                       style={{ color: 'var(--surface-accent)' }}
                     >
                       Delete
-                    </Chip>
+                    </ActionChip>
                   </div>
                 </Card>
               ))}
