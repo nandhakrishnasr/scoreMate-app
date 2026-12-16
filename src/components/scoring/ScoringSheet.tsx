@@ -3,6 +3,7 @@ import {
   BottomSheet,
   Card,
   Chip,
+  ChipRow,
   PrimaryButton,
   SegmentedControl,
   Stepper,
@@ -124,7 +125,7 @@ export function ScoringSheet({
               )
             })}
           </div>
-          <div className="sw-chip-row" aria-label="More dismissal types">
+          <ChipRow ariaLabel="More dismissal types">
             {OTHER_WICKETS.map((type) => {
               const allowed = !freeHit || isDismissalAllowedOnFreeHit(type)
               const active = selectedWicket === type
@@ -140,7 +141,7 @@ export function ScoringSheet({
                 </Chip>
               )
             })}
-          </div>
+          </ChipRow>
         </div>
 
         {needsBatterChoice && (
@@ -268,7 +269,7 @@ export function ScoringSheet({
         />
       </div>
 
-      <div className="sw-chip-row" aria-label="Quick extra runs">
+      <ChipRow ariaLabel="Quick extra runs">
         {quickRuns.map((r) => (
           <Chip
             key={r}
@@ -278,7 +279,7 @@ export function ScoringSheet({
             {isExtraDelivery ? `${prefix}${r > 0 ? `+${r}` : ''}` : `${r} ${prefix}`}
           </Chip>
         ))}
-      </div>
+      </ChipRow>
 
       <PrimaryButton variant="primary" onClick={() => submitExtra(extraRuns)}>
         Add {isExtraDelivery ? `${prefix}${extraRuns > 0 ? ` + ${extraRuns}` : ''}` : `${extraRuns} ${prefix}`}
