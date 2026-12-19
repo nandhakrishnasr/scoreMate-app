@@ -185,14 +185,12 @@ export function PlayersStatsScreen({
             Fielding
           </Chip>
           <Chip active={activeStatTab === 'career'} onClick={() => setActiveStatTab('career')}>
-            Career &amp; H2H
+            Career
           </Chip>
         </ChipRow>
 
         {activeStatTab === 'career' && (
-          <Card>
-            <PlayerH2HView playerName={player.name} playerStat={player} matches={matches} />
-          </Card>
+          <PlayerH2HView playerName={player.name} playerStat={player} matches={matches} />
         )}
 
         {activeStatTab === 'batting' && (

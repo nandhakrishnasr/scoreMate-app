@@ -5,6 +5,7 @@ import {
   getPlayerRecentMatchLog,
   getPlayerMilestoneBadges,
 } from '../../services/playerAnalyticsService.ts'
+import { Badge, Card, SegmentedControl } from '../ui'
 
 export interface PlayerH2HViewProps {
   playerName: string
@@ -28,124 +29,194 @@ export function PlayerH2HView({ playerName, playerStat, matches }: PlayerH2HView
   }, [playerStat])
 
   return (
-    <div className="player-career-analytics">
-      {/* Milestone Badges Carousel */}
-      <div className="milestones-section">
-        <span className="section-kicker">Career Milestones</span>
-        <div className="milestone-badges-row">
+    <div className="sw-stack" style={{ gap: '14px' }}>
+      {/* Career Milestones */}
+      <Card className="sw-stack" style={{ gap: '10px' }}>
+        <span className="sw-micro" style={{ color: 'var(--surface-muted)' }}>
+          CAREER MILESTONES
+        </span>
+        <div className="sw-grid-2" style={{ gap: '8px' }}>
           {badges.map((badge) => (
             <div
               key={badge.id}
-              className={`milestone-badge-card ${badge.earned ? 'earned' : 'locked'}`}
               title={`${badge.title}: ${badge.desc} (${badge.progress})`}
+              style={{
+                background: badge.earned ? 'var(--ochre)' : 'var(--sand)',
+                color: badge.earned ? 'var(--ochre-ink)' : 'var(--surface-muted)',
+                borderRadius: '14px',
+                padding: '10px 12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                opacity: badge.earned ? 1 : 0.72,
+              }}
             >
-              <span className="badge-icon">{badge.icon}</span>
-              <div className="badge-meta">
-                <strong>{badge.title}</strong>
-                <small>{badge.earned ? 'Unlocked' : badge.progress || 'In progress'}</small>
+              <span style={{ fontSize: '18px', lineHeight: 1, flexShrink: 0 }} aria-hidden="true">
+                {badge.icon}
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <strong
+                  style={{
+                    display: 'block',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    lineHeight: 1.2,
+                    color: badge.earned ? 'var(--ochre-ink)' : 'var(--surface-text)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {badge.title}
+                </strong>
+                <span
+                  style={{
+                    display: 'block',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    marginTop: '2px',
+                    color: badge.earned ? 'var(--ochre-ink)' : 'var(--surface-muted)',
+                  }}
+                >
+                  {badge.earned ? 'Unlocked' : badge.progress || 'In progress'}
+                </span>
               </div>
             </div>
           ))}
         </div>
-      </div>
+      </Card>
 
-      {/* Sub Tabs */}
-      <div className="career-sub-tabs">
-        <button
-          type="button"
-          className={`sub-tab-btn ${activeSubTab === 'opponents' ? 'active' : ''}`}
-          onClick={() => setActiveSubTab('opponents')}
-        >
-          ⚔️ Opponents ({opponentRecords.length})
-        </button>
-        <button
-          type="button"
-          className={`sub-tab-btn ${activeSubTab === 'log' ? 'active' : ''}`}
-          onClick={() => setActiveSubTab('log')}
-        >
-          📜 Match Log ({matchLogs.length})
-        </button>
-      </div>
+      {/* Opponents / Match Log Switcher */}
+      <SegmentedControl<'opponents' | 'log'>
+        ariaLabel="Career breakdown view"
+        value={activeSubTab}
+        onChange={setActiveSubTab}
+        options={[
+          { value: 'opponents', label: `Opponents (${opponentRecords.length})` },
+          { value: 'log', label: `Match Log (${matchLogs.length})` },
+        ]}
+      />
 
-      {/* Opponents Breakdown Table */}
+      {/* Opponents Breakdown */}
       {activeSubTab === 'opponents' && (
-        <div className="opponents-table-wrap">
+        <div className="sw-stack" style={{ gap: '10px' }}>
           {opponentRecords.length === 0 ? (
-            <p className="empty-subtext">No opponent records available yet.</p>
+            <Card>
+              <span className="sw-caption">No opponent records available yet.</span>
+            </Card>
           ) : (
-            <div className="opponents-list">
-              {opponentRecords.map((opp) => (
-                <div key={opp.opponentTeam} className="opponent-card">
-                  <div className="opp-card-head">
-                    <strong>vs {opp.opponentTeam}</strong>
-                    <span>{opp.matches} {opp.matches === 1 ? 'match' : 'matches'}</span>
+            opponentRecords.map((opp) => (
+              <Card key={opp.opponentTeam} className="sw-stack" style={{ gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <strong style={{ fontSize: '15px', fontWeight: 700 }}>
+                    vs {opp.opponentTeam}
+                  </strong>
+                  <Badge>
+                    {opp.matches} {opp.matches === 1 ? 'match' : 'matches'}
+                  </Badge>
+                </div>
+
+                <div
+                  className="sw-grid-3"
+                  style={{
+                    gap: '10px 8px',
+                    paddingTop: '10px',
+                    borderTop: '1px solid var(--surface-line)',
+                  }}
+                >
+                  <div>
+                    <span className="sw-micro" style={{ color: 'var(--surface-muted)', display: 'block' }}>
+                      RUNS
+                    </span>
+                    <strong className="sw-display tabular-nums" style={{ fontSize: '22px' }}>
+                      {opp.runs}
+                    </strong>
                   </div>
-                  <div className="opp-stats-row">
-                    <div className="opp-metric">
-                      <span>Runs</span>
-                      <b>{opp.runs}</b>
-                    </div>
-                    <div className="opp-metric">
-                      <span>Avg</span>
-                      <b>{opp.battingAvg}</b>
-                    </div>
-                    <div className="opp-metric">
-                      <span>SR</span>
-                      <b>{opp.strikeRate}</b>
-                    </div>
-                    <div className="opp-metric">
-                      <span>Best</span>
-                      <b>{opp.best}</b>
-                    </div>
-                    <div className="opp-metric">
-                      <span>Wkts</span>
-                      <b>{opp.wickets}</b>
-                    </div>
-                    <div className="opp-metric">
-                      <span>Econ</span>
-                      <b>{opp.economy}</b>
-                    </div>
+                  <div>
+                    <span className="sw-micro" style={{ color: 'var(--surface-muted)', display: 'block' }}>
+                      AVG
+                    </span>
+                    <strong className="sw-display tabular-nums" style={{ fontSize: '22px' }}>
+                      {opp.battingAvg}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="sw-micro" style={{ color: 'var(--surface-muted)', display: 'block' }}>
+                      SR
+                    </span>
+                    <strong className="sw-display tabular-nums" style={{ fontSize: '22px' }}>
+                      {opp.strikeRate}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="sw-micro" style={{ color: 'var(--surface-muted)', display: 'block' }}>
+                      BEST
+                    </span>
+                    <strong className="sw-display tabular-nums" style={{ fontSize: '22px' }}>
+                      {opp.best}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="sw-micro" style={{ color: 'var(--surface-muted)', display: 'block' }}>
+                      WKTS
+                    </span>
+                    <strong className="sw-display tabular-nums" style={{ fontSize: '22px' }}>
+                      {opp.wickets}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="sw-micro" style={{ color: 'var(--surface-muted)', display: 'block' }}>
+                      ECON
+                    </span>
+                    <strong className="sw-display tabular-nums" style={{ fontSize: '22px' }}>
+                      {opp.economy}
+                    </strong>
                   </div>
                 </div>
-              ))}
-            </div>
+              </Card>
+            ))
           )}
         </div>
       )}
 
       {/* Chronological Match Log */}
       {activeSubTab === 'log' && (
-        <div className="match-logs-list">
+        <div className="sw-stack" style={{ gap: '10px' }}>
           {matchLogs.length === 0 ? (
-            <p className="empty-subtext">No individual match performances recorded yet.</p>
+            <Card>
+              <span className="sw-caption">No individual match performances recorded yet.</span>
+            </Card>
           ) : (
             matchLogs.map((log) => (
-              <div key={log.matchId} className="match-log-card">
-                <div className="log-top">
+              <Card key={log.matchId} className="sw-stack" style={{ gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
                   <div>
-                    <strong>vs {log.opponent}</strong>
-                    <small>{log.date}</small>
+                    <strong style={{ fontSize: '15px', fontWeight: 700, display: 'block' }}>
+                      vs {log.opponent}
+                    </strong>
+                    <span className="sw-caption">{log.date}</span>
                   </div>
-                  <span className="log-result-tag">{log.winner}</span>
+                  <Badge>{log.winner}</Badge>
                 </div>
-                <div className="log-pills">
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                   {log.batting ? (
-                    <span className="perf-pill bat">
-                      🏏 <b>{log.batting.runs}</b> ({log.batting.balls}b)
-                      {log.batting.notOut ? '*' : ''}
-                      {log.batting.fours > 0 && ` · ${log.batting.fours}×4`}
-                      {log.batting.sixes > 0 && ` · ${log.batting.sixes}×6`}
-                    </span>
+                    <Badge tone="ochre">
+                      {log.batting.runs}
+                      {log.batting.notOut ? '*' : ''} ({log.batting.balls}b)
+                      {log.batting.fours > 0 ? ` · ${log.batting.fours}×4` : ''}
+                      {log.batting.sixes > 0 ? ` · ${log.batting.sixes}×6` : ''}
+                    </Badge>
                   ) : (
-                    <span className="perf-pill muted">Did not bat</span>
+                    <Badge>Did not bat</Badge>
                   )}
-                  {log.bowling && log.bowling.overs !== '0.0' ? (
-                    <span className="perf-pill bowl">
-                      🎯 <b>{log.bowling.wickets}/{log.bowling.runs}</b> in {log.bowling.overs} ov
-                    </span>
-                  ) : null}
+                  {log.bowling && log.bowling.overs !== '0.0' && (
+                    <Badge tone="seam">
+                      {log.bowling.wickets}/{log.bowling.runs} ({log.bowling.overs} ov)
+                    </Badge>
+                  )}
                 </div>
-              </div>
+              </Card>
             ))
           )}
         </div>

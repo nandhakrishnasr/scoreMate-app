@@ -142,28 +142,37 @@ export function TeamsScreen({ matches, stats: propStats, setScreen }: TeamsScree
           onChange={handleTeamImageUpload}
         />
 
-        <HeroCard className="sw-stack" style={{ gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Avatar
-                size="lg"
-                tone="ochre"
-                initials={getInitials(selectedTeamStat.name)}
-                src={teamImages[selectedTeamStat.name]}
-                alt={selectedTeamStat.name}
-              />
-              <div>
-                <div className="sw-display" style={{ fontSize: '42px', color: 'var(--seam-bright)' }}>
-                  {getWinPct(selectedTeamStat)}%
-                </div>
-                <span className="sw-caption">{selectedTeamStat.played} played</span>
-              </div>
-            </div>
-            <FlipDigits
-              size="sm"
-              value={`${selectedTeamStat.wins}-${selectedTeamStat.losses}-${selectedTeamStat.draws}`}
-              ariaLabel={`${selectedTeamStat.wins} wins, ${selectedTeamStat.losses} losses, ${selectedTeamStat.draws} draws`}
+        <HeroCard className="sw-stack" style={{ gap: '14px', overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <Avatar
+              size="lg"
+              tone="ochre"
+              initials={getInitials(selectedTeamStat.name)}
+              src={teamImages[selectedTeamStat.name]}
+              alt={selectedTeamStat.name}
             />
+            <div style={{ minWidth: 0 }}>
+              <div className="sw-display" style={{ fontSize: '42px', color: 'var(--seam-bright)' }}>
+                {getWinPct(selectedTeamStat)}%
+              </div>
+              <span className="sw-caption">{selectedTeamStat.played} played</span>
+            </div>
+          </div>
+
+          <div
+            className="sw-stack"
+            style={{ gap: '6px', paddingTop: '12px', borderTop: '1px solid var(--nv-line)' }}
+          >
+            <span className="sw-micro" style={{ color: 'var(--nv-muted)' }}>
+              RECORD (W – L – D)
+            </span>
+            <div style={{ overflowX: 'auto' }}>
+              <FlipDigits
+                size="sm"
+                value={`${selectedTeamStat.wins}-${selectedTeamStat.losses}-${selectedTeamStat.draws}`}
+                ariaLabel={`${selectedTeamStat.wins} wins, ${selectedTeamStat.losses} losses, ${selectedTeamStat.draws} draws`}
+              />
+            </div>
           </div>
 
           {lastFive.length > 0 && (
