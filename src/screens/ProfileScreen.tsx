@@ -312,17 +312,19 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
   }
 
   // Determine provider display badge
-  const providerLabel = isGuest
-    ? 'Local guest account'
-    : user?.providerIds?.includes('google.com')
-      ? 'Google account'
-      : user?.providerIds?.includes('apple.com')
-        ? 'Apple account'
-        : user?.providerIds?.includes('password')
-          ? 'Email account'
-          : user?.providerIds?.includes('phone')
-            ? 'Phone account'
-            : 'ScoreMate account'
+  const providerLabel = !user
+    ? 'Not signed in · Local only'
+    : isGuest
+      ? 'Local guest account'
+      : user.providerIds?.includes('google.com')
+        ? 'Google account'
+        : user.providerIds?.includes('apple.com')
+          ? 'Apple account'
+          : user.providerIds?.includes('password')
+            ? 'Email account'
+            : user.providerIds?.includes('phone')
+              ? 'Phone account'
+              : 'ScoreMate account'
 
   const displayName = user?.displayName || (isGuest ? 'Guest Player' : 'Player')
   const email = user?.email
@@ -564,11 +566,20 @@ export function ProfileScreen({ setScreen, openSettings: propOpenSettings, onRel
           chevron
           onClick={() => setScreen('history')}
         />
-        <ListRow
-          title="Sign out"
-          danger
-          onClick={() => setSignOutConfirmOpen(true)}
-        />
+        {isCloudSignedIn ? (
+          <ListRow
+            title="Sign out"
+            danger
+            onClick={() => setSignOutConfirmOpen(true)}
+          />
+        ) : (
+          <ListRow
+            title="Sign in"
+            caption="Sync matches & stats across devices"
+            chevron
+            onClick={() => setScreen('login')}
+          />
+        )}
       </Card>
 
       {isGuest && (
